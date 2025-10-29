@@ -14,6 +14,7 @@ import { Prestacion } from '../../rup/schemas/prestacion';
 import { userScheduler } from '../../../config.private';
 
 const dataLog: any = new Object(userScheduler);
+import { InformeEstadistica } from './informe-estadistica.schema';
 dataLog.body = { _id: null };
 
 const router = express.Router();
@@ -56,6 +57,7 @@ router.get('/camas', Auth.authenticate(), capaMiddleware, asyncHandler(async (re
 }));
 
 router.get('/camas/historial', Auth.authenticate(), capaMiddleware, asyncHandler(async (req: Request, res: Response, next) => {
+
     const organizacion = Auth.getOrganization(req);
     const ambito = req.query.ambito as any;
     const capa = req.query.capa as any;
@@ -100,6 +102,7 @@ router.get('/lista-espera', Auth.authenticate(), asyncHandler(async (req: Reques
 
 
 router.get('/camas/:id', Auth.authenticate(), capaMiddleware, asyncHandler(async (req: Request, res: Response, next) => {
+
     const organizacion = {
         _id: Auth.getOrganization(req),
         nombre: Auth.getOrganization(req, 'nombre')
@@ -161,6 +164,7 @@ router.patch('/camas/:id', Auth.authenticate(), capaMiddleware, asyncHandler(asy
 /** Edita los estados de una cama */
 router.patch('/camaEstados/:idCama', Auth.authenticate(), capaMiddleware, asyncHandler(async (req: Request, res: Response, next) => {
     let result;
+
     try {
         const edicionFinanciador = req.query?.edicionFinanciador;
         if (edicionFinanciador) {
@@ -170,15 +174,29 @@ router.patch('/camaEstados/:idCama', Auth.authenticate(), capaMiddleware, asyncH
             const financiador = updateFinanciador(obraSocialUpdated, req.body.paciente.obraSocial);
             pacienteMPI.financiador = financiador;
             await PacienteCtr.update(pacienteMPI.id, pacienteMPI, dataLog);
-            await Prestacion.update(
-                { _id: req.body.idInternacion },
-                {
-                    $set: {
-                        'ejecucion.registros.$[elemento].valor.informeIngreso.obraSocial': req.body.paciente.obraSocial
+            if (req.body.capa === 'estadistica') {
+                await InformeEstadistica.updateOne(
+                    {
+                        'paciente.id': req.body.paciente.id,
+                        'informeIngreso.fechaIngreso': moment(req.body.fechaIngreso).toDate()
+                    },
+                    {
+                        $set: {
+                            'informeIngreso.cobertura.obraSocial': req.body.paciente.obraSocial
+                        }
                     }
-                },
-                { arrayFilters: [{ 'elemento.valor.informeIngreso.fechaIngreso': moment(req.body.fechaIngreso).toDate() }] }
-            );
+                );
+            } else {
+                await Prestacion.update(
+                    { _id: req.body.idInternacion },
+                    {
+                        $set: {
+                            'ejecucion.registros.$[elemento].valor.informeIngreso.obraSocial': req.body.paciente.obraSocial
+                        }
+                    },
+                    { arrayFilters: [{ 'elemento.valor.informeIngreso.fechaIngreso': moment(req.body.fechaIngreso).toDate() }] }
+                );
+            }
             result = await CamaEstados.update(
                 {
                     'estados.idInternacion': Types.ObjectId(req.body.idInternacion)
