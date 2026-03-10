@@ -2,7 +2,7 @@ import { MongoQuery, ResourceBase } from '@andes/core';
 import { Auth } from '../../../auth/auth.class';
 import { RecetaInsumo } from './receta-insumo.schema';
 import { asyncHandler, Request, Response } from '@andes/api-tool';
-import { create, buscarRecetasInsumos, buscarRecetasInsumosConFiltros, buscarRecetasInsumosPorProfesional, setEstadoDispensa, actualizarAppNotificada, cancelarDispensa, suspender } from './recetaInsumosController';
+import { create, buscarRecetasInsumos, buscarRecetasInsumosConFiltros, buscarRecetasInsumosPorProfesional, setEstadoDispensa, actualizarAppNotificada, cancelarDispensa, suspender, renovarRecetasInsumos } from './recetaInsumosController';
 import { ParamsIncorrect } from '../recetas.error';
 
 class RecetaInsumoResource extends ResourceBase {
@@ -25,6 +25,12 @@ class RecetaInsumoResource extends ResourceBase {
 export const post = async (req, res) => {
     const resp = await create(req);
     const status = resp?.status || resp?.errors || 200;
+    res.status(status).json(resp);
+};
+
+export const postRenovar = async (req, res) => {
+    const resp = await renovarRecetasInsumos(req);
+    const status = (resp instanceof Error || resp?.status) ? (resp.status || 400) : 200;
     res.status(status).json(resp);
 };
 
@@ -98,5 +104,6 @@ RecetaInsumoRouter.get('/recetasInsumos/filtros', authorizeByToken, asyncHandler
 RecetaInsumoRouter.get('/recetasInsumos/profesional/:id', authorizeByToken, asyncHandler(getByProfesional));
 RecetaInsumoRouter.get('/recetasInsumos/:id', authorizeByToken, asyncHandler(get));
 RecetaInsumoRouter.post('/recetasInsumos', authorizeByToken, asyncHandler(post));
+RecetaInsumoRouter.post('/recetasInsumos/renovar', authorizeByToken, asyncHandler(postRenovar));
 RecetaInsumoRouter.patch('/recetasInsumos', authorizeByToken, asyncHandler(patch));
 
