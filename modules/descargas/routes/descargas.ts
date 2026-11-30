@@ -303,12 +303,13 @@ router.post('/listadoTurnos', Auth.authenticate(), async (req: any, res, next) =
  */
 router.get('/recetas/:idPrestacion/:idRegistro?', Auth.authenticate(), async (req: any, res, next) => {
     try {
+        const opciones = { margin: { top: '6cm' } };
         const idPrestacion = req.params.idPrestacion;
         const idRegistro = req.params.idRegistro;
         const recetasIds = req.query.recetasIds ? String(req.query.recetasIds).split(',').filter(Boolean) : null;
         const informe = new InformeRecetas(idPrestacion, idRegistro, req.user, null, recetasIds);
-        const fileName = await informe.informe({ header: { height: '6.0cm' } });
-        return res.download(fileName);
+        const pdfBuffer = await informe.informe(opciones);
+        return sendPdf(res, pdfBuffer, { filename: 'recetas.pdf', disposition: 'attachment' });
     } catch (err) {
         return next(err);
     }
@@ -316,6 +317,7 @@ router.get('/recetas/:idPrestacion/:idRegistro?', Auth.authenticate(), async (re
 
 router.post('/recetas', Auth.authenticate(), async (req: any, res, next) => {
     try {
+        const opciones = { margin: { top: '6cm' } };
         const idPrestacion = req.body.idPrestacion;
         const idRegistro = req.body.idRegistro;
         const recetasIds = req.body.recetasIds || req.body.recetas || null;
@@ -324,8 +326,8 @@ router.post('/recetas', Auth.authenticate(), async (req: any, res, next) => {
             return next(new Error('Se requiere idPrestacion o recetasIds'));
         }
         const informe = new InformeRecetas(idPrestacion, idRegistro, req.user, snapshots, recetasIds);
-        const fileName = await informe.informe({ header: { height: '6.0cm' } });
-        return res.download(fileName);
+        const pdfBuffer = await informe.informe(opciones);
+        return sendPdf(res, pdfBuffer, { filename: 'recetas.pdf', disposition: 'attachment' });
     } catch (err) {
         return next(err);
     }
