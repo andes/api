@@ -6,6 +6,9 @@ import { Writable } from 'stream';
 import { Types } from 'mongoose';
 
 const mockPdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
+const mockPrestacionFindOne = jest.fn();
+const mockPacienteFindById = jest.fn();
+const mockCdaFind = jest.fn();
 
 const mockUploadState = {
     chunks: [] as Buffer[],
@@ -50,6 +53,7 @@ jest.mock('./exportHuds.schema', () => {
 
 jest.mock('../../rup/schemas/prestacion', () => ({
     Prestacion: {
+        findOne: mockPrestacionFindOne,
         find: jest.fn().mockResolvedValue([
             {
                 id: 'prestacion-1',
@@ -87,18 +91,20 @@ jest.mock('../../cda/controller/CDAPatient', () => ({
 }));
 
 jest.mock('../../cda/schemas/CDAFiles', () => ({
-    makeFs: jest.fn()
+    makeFs: jest.fn(() => ({ find: mockCdaFind }))
 }));
 
 jest.mock('../../../core-v2/mpi', () => ({
-    Paciente: { findById: jest.fn() }
+    Paciente: { findById: mockPacienteFindById }
 }));
 
 jest.mock('./exportHuds.log', () => ({
     exportHudsLog: { info: jest.fn(), error: jest.fn() }
 }));
 
-import { createFile } from './exportHuds.controller';
+import { checkHistory, createFile } from './exportHuds.controller';
+import { ExportHudsModel } from './exportHuds.schema';
+import { Prestacion } from '../../rup/schemas/prestacion';
 
 describe('exportHuds - armado del ZIP', () => {
     it('genera un zip válido con todos los PDFs', async () => {
@@ -125,5 +131,97 @@ describe('exportHuds - armado del ZIP', () => {
         } finally {
             fs.unlinkSync(tmpFile);
         }
+    });
+});
+
+describe('exportHuds - checkHistory', () => {
+    beforeEach(() => {
+        mockPrestacionFindOne.mockReset();
+        mockPacienteFindById.mockReset();
+        mockCdaFind.mockReset();
+    });
+
+    it('comprueba las prestaciones seleccionadas sin consultar el historial del paciente', async () => {
+        mockPrestacionFindOne.mockReturnValue({
+            select: () => ({ lean: async () => ({ _id: 'prestacion-1' }) })
+        });
+
+        const hasHistory = await checkHistory({ prestaciones: ['prestacion-1'] });
+
+        expect(hasHistory).toBe(true);
+        expect(mockPrestacionFindOne).toHaveBeenCalledWith({ _id: { $in: ['prestacion-1'] } });
+        expect(mockPacienteFindById).not.toHaveBeenCalled();
+        expect(mockCdaFind).not.toHaveBeenCalled();
+    });
+
+    it('aplica los mismos filtros de paciente, fecha y organización a prestaciones y CDAs', async () => {
+        const pacienteId = '507f1f77bcf86cd799439011';
+        const vinculadoId = '507f1f77bcf86cd799439012';
+        const organizacion = '507f1f77bcf86cd799439013';
+        mockPacienteFindById.mockResolvedValue({
+            identificadores: [{ entidad: 'ANDES', valor: vinculadoId }]
+        });
+        mockPrestacionFindOne.mockReturnValue({
+            select: () => ({ lean: async () => null })
+        });
+        mockCdaFind.mockReturnValue({
+            limit: () => ({ toArray: async () => [] })
+        });
+
+        const hasHistory = await checkHistory({
+            pacienteId,
+            fechaDesde: '2026-01-01',
+            fechaHasta: '2026-01-31',
+            tipoPrestacion: '123',
+            organizacion,
+            excluye: ['456']
+        });
+
+        expect(hasHistory).toBe(false);
+        expect(mockPrestacionFindOne).toHaveBeenCalledWith(expect.objectContaining({
+            'paciente.id': { $in: [vinculadoId, pacienteId] },
+            'solicitud.tipoPrestacion.conceptId': '123',
+            'solicitud.organizacion.id': organizacion,
+            'ejecucion.fecha': {
+                $gte: new Date(2026, 0, 1),
+                $lte: new Date(2026, 0, 31)
+            }
+        }));
+        expect(mockCdaFind).toHaveBeenCalledWith(expect.objectContaining({
+            'metadata.prestacion.snomed.conceptId': { $nin: ['2881000013106', '456'] },
+            'metadata.fecha': {
+                $gte: new Date(2026, 0, 1),
+                $lte: new Date(2026, 0, 31)
+            }
+        }));
+        expect(String(mockCdaFind.mock.calls[0][0]['metadata.organizacion._id'])).toBe(organizacion);
+        expect(mockCdaFind.mock.calls[0][0]['metadata.paciente'].$in.map(String)).toEqual([vinculadoId, pacienteId]);
+    });
+});
+
+describe('exportHuds - filtro por organización', () => {
+    it('usa el mismo filtro al generar el ZIP', async () => {
+        const pacienteId = '507f1f77bcf86cd799439011';
+        const organizacion = '507f1f77bcf86cd799439013';
+        (ExportHudsModel.findById as jest.Mock).mockResolvedValueOnce({
+            pacienteId,
+            organizacion,
+            prestaciones: [],
+            excluye: [],
+            pacienteNombre: 'Paciente Test',
+            createdAt: new Date(2026, 0, 1),
+            user: { usuario: { id: 'u1' } },
+            save: jest.fn().mockResolvedValue(true)
+        });
+        mockPacienteFindById.mockResolvedValueOnce({ identificadores: [] });
+        (Prestacion.find as jest.Mock).mockResolvedValueOnce([]);
+        mockCdaFind.mockReturnValueOnce({ toArray: async () => [] });
+
+        await createFile('export-id');
+
+        expect(Prestacion.find).toHaveBeenCalledWith(expect.objectContaining({
+            'solicitud.organizacion.id': organizacion
+        }));
+        expect(String(mockCdaFind.mock.calls[0][0]['metadata.organizacion._id'])).toBe(organizacion);
     });
 });

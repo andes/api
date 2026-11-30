@@ -30,6 +30,80 @@ const safe = (s: string) =>
         .trim()
         .slice(0, 150);
 
+async function getHudsSearchCriteria(params: any) {
+    const paciente = await Paciente.findById(params.pacienteId);
+    const vinculacionesPaciente = paciente?.identificadores
+        ?.filter(item => item.entidad === 'ANDES' && item.valor?.length)
+        ?.map(item => item.valor);
+
+    const idsPaciente = vinculacionesPaciente?.length
+        ? [...vinculacionesPaciente, params.pacienteId]
+        : [params.pacienteId];
+
+    const query: any = {
+        'paciente.id': { $in: idsPaciente },
+        'estadoActual.tipo': 'validada'
+    };
+
+    let fechaCondicion = null;
+    if (params.fechaDesde && params.fechaHasta) {
+        fechaCondicion = {
+            $gte: moment(params.fechaDesde).toDate(),
+            $lte: moment(params.fechaHasta).toDate()
+        };
+        query['ejecucion.fecha'] = fechaCondicion;
+    }
+
+    if (params.tipoPrestacion) {
+        query['solicitud.tipoPrestacion.conceptId'] = params.tipoPrestacion;
+    }
+    if (params.organizacion) {
+        query['solicitud.organizacion.id'] = params.organizacion;
+    }
+
+    // CDAFiles usa el driver de MongoDB: sus ids no se convierten como en Mongoose.
+    const idsPacienteObjectId = idsPaciente
+        .map(id => id?.toString())
+        .filter(id => ObjectId.isValid(id))
+        .map(id => new ObjectId(id));
+
+    const queryCda: any = {
+        'metadata.paciente': { $in: idsPacienteObjectId },
+        'metadata.prestacion.snomed.conceptId': { $ne: '2881000013106' }
+    };
+
+    if (fechaCondicion) {
+        queryCda['metadata.fecha'] = fechaCondicion;
+    }
+    if (params.organizacion) {
+        queryCda['metadata.organizacion._id'] = new ObjectId(params.organizacion.toString());
+    }
+
+    return { query, queryCda };
+}
+
+export async function checkHistory(params: any): Promise<boolean> {
+    if (params.prestaciones?.length) {
+        const prestacion = await Prestacion.findOne({ _id: { $in: params.prestaciones } }).select({ _id: 1 }).lean();
+        return !!prestacion;
+    }
+
+    const { query, queryCda } = await getHudsSearchCriteria(params);
+    const prestacion = await Prestacion.findOne(query).select({ _id: 1 }).lean();
+    if (prestacion) {
+        return true;
+    }
+
+    if (params.excluye?.length) {
+        queryCda['metadata.prestacion.snomed.conceptId'] = {
+            $nin: ['2881000013106', ...params.excluye]
+        };
+    }
+    const cdaFiles = makeFs();
+    const cdas = await cdaFiles.find(queryCda).limit(1).toArray();
+    return cdas.length > 0;
+}
+
 export async function createFile(idExportHuds) {
     const peticionExport: any = await ExportHudsModel.findById(idExportHuds);
 
@@ -54,7 +128,6 @@ export async function createFile(idExportHuds) {
 }
 
 async function buildExportFile(peticionExport: any) {
-    let fechaCondicion = null;
     let prestaciones: any[] = [];
     let cdas = [];
 
@@ -63,54 +136,8 @@ async function buildExportFile(peticionExport: any) {
             _id: { $in: peticionExport.prestaciones }
         });
     } else {
-        const paciente = await Paciente.findById(peticionExport.pacienteId);
-
-        const vinculacionesPaciente = paciente?.identificadores
-            ?.filter(item => item.entidad === 'ANDES' && item.valor?.length)
-            ?.map(item => item.valor);
-
-        const idsPaciente = vinculacionesPaciente?.length
-            ? [...vinculacionesPaciente, peticionExport.pacienteId]
-            : [peticionExport.pacienteId];
-
-        const query: any = {
-            'paciente.id': { $in: idsPaciente },
-            'estadoActual.tipo': 'validada'
-        };
-
-        if (peticionExport.fechaDesde && peticionExport.fechaHasta) {
-            fechaCondicion = {
-                $gte: moment(peticionExport.fechaDesde).toDate(),
-                $lte: moment(peticionExport.fechaHasta).toDate()
-            };
-
-            query['ejecucion.fecha'] = fechaCondicion;
-        }
-
-        if (peticionExport.tipoPrestacion) {
-            query['solicitud.tipoPrestacion.conceptId'] =
-                peticionExport.tipoPrestacion;
-        }
-
+        const { query, queryCda } = await getHudsSearchCriteria(peticionExport);
         prestaciones = await Prestacion.find(query);
-
-        // Usamos el mismo driver que CDAFiles y convertimos los ids antes de consultar GridFS.
-        const idsPacienteObjectId = idsPaciente
-            .map(id => id?.toString())
-            .filter(id => ObjectId.isValid(id))
-            .map(id => new ObjectId(id));
-
-        const queryCda: any = {
-            'metadata.paciente': { $in: idsPacienteObjectId },
-            'metadata.prestacion.snomed.conceptId': {
-                $ne: '2881000013106'
-            }
-        };
-
-        if (fechaCondicion) {
-            queryCda['metadata.fecha'] = fechaCondicion;
-        }
-
         const cdaFiles = makeFs();
         cdas = await cdaFiles.find(queryCda).toArray();
     }
