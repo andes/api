@@ -16,8 +16,7 @@ export class FarmaciaHeader extends HTMLComponent {
                 {{/if}}
             </span>
             <span class="contenedor-logos-secundarios">
-                <img class="logo-adicional" src="data:image/png;base64,{{ logos.adicional }}">
-                <img class="logo-andes" src="data:image/png;base64,{{ logos.andes  }}">
+                <img class="logo-andes" src="data:image/png;base64,{{ logos.andes}}">
             </span>
         </section>
 `;
@@ -36,8 +35,7 @@ export class FarmaciaHeader extends HTMLComponent {
             },
             logos: {
                 organizacion: organizacion ? this.getLogoOrganizacion(organizacion) : '',
-                adicional: loadImage(`templates/rup/informes/img/logo-adicional-${provincia}.png`),
-                andes: loadImage('templates/rup/informes/img/logo-andes-h.png'),
+                andes: loadImage('templates/matriculaciones/img/header-matriculaciones.png'),
             },
         };
     }

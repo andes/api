@@ -116,20 +116,27 @@ hr {
 /* ========================= */
 
 .contenedor-logos {
-    display: inline-block;
-    height: 1cm;
+    display: block;
     width: 100%;
+    margin: 0 0 .15cm;
+    padding: 0;
+    line-height: 1;
 
     .contenedor-logo-efector {
-        margin-top: .05cm;
-        display: inline-block;
-        height: 60px;
-        width: 40%;
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        text-align: left;
+        line-height: .3cm;
 
         .logo-efector {
-            height: .75cm;
-            width: auto;
+            display: block;
             max-width: 7cm;
+            max-height: 1cm;
+            width: auto;
+            height: auto;
         }
 
         .no-logo-efector {
@@ -138,23 +145,24 @@ hr {
     }
 
     .contenedor-logos-secundarios {
-        margin-top: .15cm;
-        float: right;
-        width: 40%;
-
-        .logo-adicional {
-            filter: grayscale(100%);
-            -webkit-filter: grayscale(1);
-            height: .55cm;
-            width: auto;
-        }
+        display: block;
+        width: 100%;
+        margin: 0;
+        text-align: center;
 
         .logo-andes {
-            float: right;
-            height: .55cm;
-            width: auto;
+            display: block;
+            width: 100%;
+            margin-top: -10px;
+            height: auto;
         }
     }
+}
+
+#pageHeader {
+    display: block;
+    width: 100%;
+    margin: 0;
 }
 
 .header-table {
