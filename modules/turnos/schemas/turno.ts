@@ -65,8 +65,7 @@ const turnoSchema = new mongoose.Schema({
     emitidoPor: String, // Agregamos para identificar desde donde se emitio el turno. Ej: appmobile.
     paciente: PacienteSubSchema,
     motivoConsulta: String,
-    // Procedencia del paciente (ambulatorio, internacion o guardia). Informativa; ver ADR de ámbito de origen.
-    procedencia: {
+    ambitoOrigen: {
         type: String,
         enum: [...AMBITOS_ORIGEN, null],
         required: false
