@@ -1,17 +1,20 @@
-
 * {
     box-sizing: border-box;
 }
 
-header, main, section, article, footer {
+header,
+main,
+section,
+article,
+footer {
     display: block;
 }
 
 body {
     margin: 0;
-    padding: 0 0.5cm;
+    padding: 0 1cm;
     font-family: sans-serif;
-    font-size: .2cm;
+    font-size: .3cm;
 }
 
 /* ========================= */
@@ -21,7 +24,7 @@ body {
 .contenedor-secundario {
     display: block;
     text-align: center;
-    font-size: .25cm;
+    font-size: .3cm;
 }
 
 h4,
@@ -39,7 +42,7 @@ h5 {
 }
 
 p {
-    font-size: 0.25cm;
+    font-size: 0.3cm;
 }
 
 hr {
@@ -84,7 +87,7 @@ hr {
 }
 
 .small {
-    font-size: .15cm;
+    font-size: 0.3cm;
     font-style: italic;
 
     p {
@@ -96,7 +99,8 @@ hr {
         }
     }
 
-    ul, ol {
+    ul,
+    ol {
         margin: 0 0 0.25rem 0;
         padding-left: 1.25rem;
 
@@ -104,6 +108,7 @@ hr {
             margin-bottom: 0;
         }
     }
+
 }
 
 /* ========================= */
@@ -114,6 +119,7 @@ hr {
     border: 1px solid #000;
     margin-top: 4px;
     margin-bottom: 10px;
+    size: 0.3cm;
 }
 
 .header-table .rTableRow:not(:last-child) {
@@ -123,7 +129,7 @@ hr {
 .header-table .rTableCell1,
 .header-table .rTableCell2 {
     padding: 5px 6px;
-    font-size: .20cm;
+    font-size: .3cm;
     text-align: left !important;
 }
 
