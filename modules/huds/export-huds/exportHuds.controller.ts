@@ -8,7 +8,101 @@ import { exportHudsLog } from './exportHuds.log';
 import { ExportHudsModel } from './exportHuds.schema';
 import { getHUDSExportarModel } from './hudsFiles';
 import { Paciente } from '../../../core-v2/mpi';
+import { ObjectId } from 'mongodb';
 import moment = require('moment');
+const pLimit = require('p-limit');
+
+// convierte un stream a Buffer
+const streamToBuffer = (stream): Promise<Buffer> => {
+    return new Promise((resolve, reject) => {
+        const chunks: Buffer[] = [];
+
+        stream.on('data', chunk => chunks.push(Buffer.from(chunk)));
+        stream.on('end', () => resolve(Buffer.concat(chunks)));
+        stream.on('error', reject);
+    });
+};
+
+const safe = (s: string) =>
+    (s || '')
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-') // al parecer inválidos windows/zip
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 150);
+
+async function getHudsSearchCriteria(params: any) {
+    const paciente = await Paciente.findById(params.pacienteId);
+    const vinculacionesPaciente = paciente?.identificadores
+        ?.filter(item => item.entidad === 'ANDES' && item.valor?.length)
+        ?.map(item => item.valor);
+
+    const idsPaciente = vinculacionesPaciente?.length
+        ? [...vinculacionesPaciente, params.pacienteId]
+        : [params.pacienteId];
+
+    const query: any = {
+        'paciente.id': { $in: idsPaciente },
+        'estadoActual.tipo': 'validada'
+    };
+
+    let fechaCondicion = null;
+    if (params.fechaDesde && params.fechaHasta) {
+        fechaCondicion = {
+            $gte: moment(params.fechaDesde).toDate(),
+            $lte: moment(params.fechaHasta).toDate()
+        };
+        query['ejecucion.fecha'] = fechaCondicion;
+    }
+
+    if (params.tipoPrestacion) {
+        query['solicitud.tipoPrestacion.conceptId'] = params.tipoPrestacion;
+    }
+    if (params.organizacion) {
+        query['solicitud.organizacion.id'] = params.organizacion;
+    }
+
+    // CDAFiles usa el driver de MongoDB: sus ids no se convierten como en Mongoose.
+    const idsPacienteObjectId = idsPaciente
+        .map(id => id?.toString())
+        .filter(id => ObjectId.isValid(id))
+        .map(id => new ObjectId(id));
+
+    const queryCda: any = {
+        'metadata.paciente': { $in: idsPacienteObjectId },
+        'metadata.prestacion.snomed.conceptId': { $ne: '2881000013106' }
+    };
+
+    if (fechaCondicion) {
+        queryCda['metadata.fecha'] = fechaCondicion;
+    }
+    if (params.organizacion) {
+        queryCda['metadata.organizacion._id'] = new ObjectId(params.organizacion.toString());
+    }
+
+    return { query, queryCda };
+}
+
+export async function checkHistory(params: any): Promise<boolean> {
+    if (params.prestaciones?.length) {
+        const existePrestacion = await Prestacion.findOne({ _id: { $in: params.prestaciones } }).select({ _id: 1 }).lean();
+        return !!existePrestacion;
+    }
+
+    const { query, queryCda } = await getHudsSearchCriteria(params);
+    const prestacion = await Prestacion.findOne(query).select({ _id: 1 }).lean();
+    if (prestacion) {
+        return true;
+    }
+
+    if (params.excluye?.length) {
+        queryCda['metadata.prestacion.snomed.conceptId'] = {
+            $nin: ['2881000013106', ...params.excluye]
+        };
+    }
+    const cdaFiles = makeFs();
+    const cdas = await cdaFiles.find(queryCda).limit(1).toArray();
+    return cdas.length > 0;
+}
 
 export async function createFile(idExportHuds) {
     const peticionExport: any = await ExportHudsModel.findById(idExportHuds);
@@ -34,7 +128,6 @@ export async function createFile(idExportHuds) {
 }
 
 async function buildExportFile(peticionExport: any) {
-    let fechaCondicion = null;
     let prestaciones: any[] = [];
     let cdas = [];
 
@@ -43,48 +136,8 @@ async function buildExportFile(peticionExport: any) {
             _id: { $in: peticionExport.prestaciones }
         });
     } else {
-        const paciente = await Paciente.findById(peticionExport.pacienteId);
-
-        const vinculacionesPaciente = paciente.identificadores
-            ?.filter(item => item.entidad === 'ANDES' && item.valor?.length)
-            ?.map(item => item.valor);
-
-        const idsPaciente = vinculacionesPaciente?.length
-            ? [...vinculacionesPaciente, peticionExport.pacienteId]
-            : [peticionExport.pacienteId];
-
-        const query: any = {
-            'paciente.id': { $in: idsPaciente },
-            'estadoActual.tipo': 'validada'
-        };
-
-        if (peticionExport.fechaDesde && peticionExport.fechaHasta) {
-            fechaCondicion = {
-                $gte: moment(peticionExport.fechaDesde),
-                $lte: moment(peticionExport.fechaHasta)
-            };
-
-            query['ejecucion.fecha'] = fechaCondicion;
-        }
-
-        if (peticionExport.tipoPrestacion) {
-            query['solicitud.tipoPrestacion.conceptId'] =
-                peticionExport.tipoPrestacion;
-        }
-
+        const { query, queryCda } = await getHudsSearchCriteria(peticionExport);
         prestaciones = await Prestacion.find(query);
-
-        const queryCda: any = {
-            'metadata.paciente': { $in: idsPaciente },
-            'metadata.prestacion.snomed.conceptId': {
-                $ne: '2881000013106'
-            }
-        };
-
-        if (fechaCondicion) {
-            queryCda['metadata.fecha'] = fechaCondicion;
-        }
-
         const cdaFiles = makeFs();
         cdas = await cdaFiles.find(queryCda).toArray();
     }
@@ -92,7 +145,11 @@ async function buildExportFile(peticionExport: any) {
     const fecha = moment(peticionExport.createdAt).format('YYYY-MM-DD');
 
     const archive = archiver('zip', {
-        zlib: { level: 9 }
+        zlib: { level: 3 } // nivel de compresión (0-9)
+    });
+
+    archive.on('warning', (warning) => {
+        exportHudsLog.error('warning creando archivo .zip', {}, warning);
     });
 
     const metadata = {
@@ -100,7 +157,7 @@ async function buildExportFile(peticionExport: any) {
     };
 
     const options = {
-        filename: `HUDS-${peticionExport.pacienteNombre || ''}-${fecha}`,
+        filename: `HUDS-${safe(peticionExport.pacienteNombre || '')}-${fecha}`,
         contentType: 'application/zip',
         metadata
     };
@@ -145,9 +202,11 @@ async function buildExportFile(peticionExport: any) {
 
     exportHudsLog.info('exportaHuds', objectLog);
 
-    const getData = () => {
-        return Promise.all(
-            prestaciones.map(async (prestacion: any) => {
+    const limit = pLimit(2);
+
+    const getData = async () => {
+        await Promise.all(
+            prestaciones.map((prestacion: any) => limit(async () => {
                 try {
                     const informe = new InformeRUP(
                         prestacion.id,
@@ -155,7 +214,7 @@ async function buildExportFile(peticionExport: any) {
                         peticionExport.user
                     );
 
-                    const archivo = await informe.informe();
+                    const pdfBuffer: Buffer = await informe.informe();
 
                     const nombreArchivo = peticionExport.prestaciones.length
                         ? prestacion.paciente.documento
@@ -163,10 +222,10 @@ async function buildExportFile(peticionExport: any) {
 
                     const fechaArchivo = moment(
                         prestacion.solicitud.fecha
-                    ).format('YYYY-MM-DD-hhmmss');
+                    ).format('YYYY-MM-DD-HHmmss');
 
-                    archive.file(`${archivo}`, {
-                        name: `${fechaArchivo} - ${nombreArchivo}.pdf`
+                    archive.append(pdfBuffer, {
+                        name: `${fechaArchivo} - ${safe(nombreArchivo)}.pdf`
                     });
 
                 } catch (error) {
@@ -176,13 +235,13 @@ async function buildExportFile(peticionExport: any) {
                         error
                     );
                 }
-            })
+            }))
         );
     };
 
-    const getCdas = (excluye: string[]) => {
-        return Promise.all(
-            cdas.map(async (cda: any) => {
+    const getCdas = async (excluye: string[]) => {
+        await Promise.all(
+            cdas.map((cda: any) => limit(async () => {
                 const conceptId = cda.metadata?.prestacion?.snomed?.conceptId;
 
                 if (excluye.includes(conceptId)) {
@@ -202,11 +261,16 @@ async function buildExportFile(peticionExport: any) {
                             return;
                         }
 
-                        archive.append(fileCda.stream, {
+                        const cdaBuffer = await streamToBuffer(fileCda.stream);
+                        if (!cdaBuffer?.length) {
+                            throw new Error(`CDA adjunto vacío ${cda._id}`);
+                        }
+
+                        archive.append(cdaBuffer, {
                             name:
                                 `${moment(cda.metadata.fecha)
-                                    .format('YYYY-MM-DD-hhmmss')} - ` +
-                                `${cda.metadata.prestacion.snomed.term}.pdf`
+                                    .format('YYYY-MM-DD-HHmmss')} - ` +
+                                `${safe(cda.metadata.prestacion?.snomed?.term || 'CDA')}.pdf`
                         });
                     } catch (error) {
                         exportHudsLog.error(
@@ -241,19 +305,22 @@ async function buildExportFile(peticionExport: any) {
                             peticionExport.user?.usuario
                         );
 
-                        const archivo: any = await informe.informe();
+                        const pdfBuffer: Buffer = await informe.informe();
+                        if (!pdfBuffer?.length) {
+                            throw new Error(`PDF vacío para CDA ${cda._id}`);
+                        }
 
                         const fechaArchivo = moment(
                             cda.metadata.fecha
-                        ).format('YYYY-MM-DD-hhmmss');
+                        ).format('YYYY-MM-DD-HHmmss');
 
                         const nombreArchivo =
                             cda.metadata.prestacion.snomed.term;
 
-                        archive.file(`${archivo}`, {
+                        archive.append(pdfBuffer, {
                             name:
                                 `${fechaArchivo} - ` +
-                                `${nombreArchivo}.pdf`
+                                `${safe(nombreArchivo)}.pdf`
                         });
 
                     } catch (error) {
@@ -264,7 +331,7 @@ async function buildExportFile(peticionExport: any) {
                         );
                     }
                 }
-            })
+            }))
         );
     };
 

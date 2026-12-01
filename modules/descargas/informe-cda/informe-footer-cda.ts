@@ -49,7 +49,7 @@ export class InformeCDAFooter extends HTMLComponent {
             logos: {
                 pdp: loadImage('templates/rup/informes/img/logo-pdp.png'),
             },
-            numeracionHTML: '<small> {{page}} </small> de <small> {{pages}} </small>',
+            numeracionHTML: '<small><span class="pageNumber"></span></small> de <small><span class="totalPages"></span></small>',
             notaPie: organizacion?.configuraciones?.notaAlPie || InformeCDAFooter.notaAlPieDefault
         };
     }

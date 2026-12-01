@@ -10,9 +10,13 @@ export class LaboratorioFooter extends HTMLComponent {
 
     constructor(public usuario) {
         super();
+        const nombreUsuario = typeof usuario === 'string'
+            ? usuario
+            : usuario?.nombreCompleto || [usuario?.apellido, usuario?.nombre].filter(Boolean).join(' ');
+
         this.data = {
             fecha: moment().format('DD/MM/YYYY HH:mm:ss'),
-            usuario
+            usuario: nombreUsuario
         };
     }
 
