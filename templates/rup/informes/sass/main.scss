@@ -294,6 +294,17 @@ main {
             break-inside: avoid;
         }
 
+        // En las moleculas, el valor sigue al titulo aunque el hijo use saltos propios.
+        .molecula-base > .nivel-1 > p {
+            > br {
+                display: none;
+            }
+
+            > small.subregistro {
+                display: inline;
+            }
+        }
+
         .archivo-adjunto {
             text-align: center;
 

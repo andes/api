@@ -84,8 +84,8 @@ async function getHudsSearchCriteria(params: any) {
 
 export async function checkHistory(params: any): Promise<boolean> {
     if (params.prestaciones?.length) {
-        const prestacion = await Prestacion.findOne({ _id: { $in: params.prestaciones } }).select({ _id: 1 }).lean();
-        return !!prestacion;
+        const existePrestacion = await Prestacion.findOne({ _id: { $in: params.prestaciones } }).select({ _id: 1 }).lean();
+        return !!existePrestacion;
     }
 
     const { query, queryCda } = await getHudsSearchCriteria(params);
@@ -202,7 +202,7 @@ async function buildExportFile(peticionExport: any) {
 
     exportHudsLog.info('exportaHuds', objectLog);
 
-    const limit = pLimit(4);
+    const limit = pLimit(2);
 
     const getData = async () => {
         await Promise.all(
