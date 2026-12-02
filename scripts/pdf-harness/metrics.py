@@ -1,6 +1,6 @@
 """Mide la tipografía de los PDFs que genera run.ts.
 
-    python3 scripts/pdf-harness/metrics.py <dir-o-pdf>... [--top-cm 6] [--bottom-cm 3.5] [--scale 7,8,9,10,12]
+    python3 scripts/pdf-harness/metrics.py <dir-o-pdf>... [--scale acordada] [--top-cm 6] [--bottom-cm 3.5]
 
 Por cada PDF lista, por zona (header / body / footer, según los márgenes), las combinaciones de fuente y
 tamaño con cuántos caracteres usa cada una. Marca como problema:
@@ -12,12 +12,14 @@ Termina con código 1 si encontró problemas. Requiere PyMuPDF (pip install pymu
 """
 import argparse
 import collections
+import json
 import pathlib
 import sys
 
 import pymupdf
 
 CM = 72 / 2.54
+ESCALA_ACORDADA = [7, 8, 9, 10, 12, 24]  # templates/_base/_tipografia.scss
 SERIF_HINTS = ('times', 'serif', 'georgia')
 
 
@@ -66,11 +68,11 @@ def medir(pdf, top, bottom, escala):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('rutas', nargs='+')
-    ap.add_argument('--top-cm', type=float, default=6)
-    ap.add_argument('--bottom-cm', type=float, default=3.5)
-    ap.add_argument('--scale', default='')
+    ap.add_argument('--top-cm', type=float, default=None, help='por defecto, el de manifest.json o 6')
+    ap.add_argument('--bottom-cm', type=float, default=None, help='por defecto, el de manifest.json o 3.5')
+    ap.add_argument('--scale', default='', help='"acordada" = templates/_base/_tipografia.scss')
     a = ap.parse_args()
-    escala = [float(x) for x in a.scale.split(',') if x]
+    escala = ESCALA_ACORDADA if a.scale == 'acordada' else [float(x) for x in a.scale.split(',') if x]
 
     pdfs = []
     for r in a.rutas:
@@ -79,7 +81,11 @@ def main():
 
     total = 0
     for pdf in pdfs:
-        uso, problemas, paginas = medir(pdf, a.top_cm * CM, a.bottom_cm * CM, escala)
+        manifiesto = pdf.parent / 'manifest.json'
+        margenes = json.loads(manifiesto.read_text()).get(pdf.name, {}) if manifiesto.exists() else {}
+        top = a.top_cm if a.top_cm is not None else margenes.get('top', 6)
+        bottom = a.bottom_cm if a.bottom_cm is not None else margenes.get('bottom', 3.5)
+        uso, problemas, paginas = medir(pdf, top * CM, bottom * CM, escala)
         print(f'\n== {pdf.name} ({paginas} pág.)')
         for (z, fuente, tam), n in sorted(uso.items()):
             print(f'   {z:<6} {tam:>5}pt  {fuente:<28} {n:>5} car.')

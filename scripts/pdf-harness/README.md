@@ -18,8 +18,17 @@ texto de menos de 6 pt, fuentes serif mezcladas con sans-serif y, con `--scale 7
 de la escala tipográfica. `--top-cm`/`--bottom-cm` son los márgenes que usa ese informe (ver su ruta en
 `modules/descargas/routes/descargas.ts`).
 
-Las fuentes dependen del sistema. Para medir lo mismo que producción, correrlo dentro de la imagen Docker
-del api (Alpine + Chromium + Liberation/FreeFont).
+Las fuentes dependen del sistema. Para medir lo mismo que producción, generar los PDFs dentro de la imagen
+del api (Alpine + Chromium + Liberation/FreeFont):
+
+```bash
+docker build -t andes-api-pdf:harness .          # una vez
+scripts/pdf-harness/docker.sh /tmp/pdfs [filtro...]
+python3 scripts/pdf-harness/metrics.py /tmp/pdfs --scale acordada
+```
+
+`run.ts` deja un `manifest.json` con los márgenes de cada PDF y `metrics.py` lo usa para separar zonas.
+`--scale acordada` es la escala de `templates/_base/_tipografia.scss`.
 
 ## Capturar informes reales
 
@@ -29,5 +38,5 @@ desarrollo, nunca en producción, y no commitearlos.
 
 ## Agregar un informe
 
-Sumar una entrada a `FIXTURES` en `fixtures.ts` con los mismos márgenes que usa su ruta. Si el `process()`
-del informe consulta Mongo, extender el componente y reemplazar solo esa parte (ver `RupBodyFixture`).
+Agregar un archivo en `fixtures/` que exporte `FIXTURES` con los mismos márgenes que usa su ruta. Si el `process()`
+del informe consulta Mongo, extender el componente y reemplazar solo esa parte (ver `RupBodyFixture` en `fixtures/rup.ts`).
