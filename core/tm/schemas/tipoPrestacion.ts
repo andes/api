@@ -20,6 +20,7 @@ export interface ITipoPrestacion extends Document {
     teleConsulta?: Boolean;
     tiempoVigencia?: number;
     videoConferencia?: Boolean;
+    permiteElegirAmbito?: Boolean;
 }
 
 export const tipoPrestacionSchema = new Schema({
@@ -64,6 +65,13 @@ export const tipoPrestacionSchema = new Schema({
     tiempoVigencia: {
         type: Number,
         required: false
+    },
+    // Muestra el select de ámbito de origen al dar turno o iniciar la prestación
+    // (ver docs/adr-ambito-origen-en-turnos-y-prestaciones.md)
+    permiteElegirAmbito: {
+        type: Boolean,
+        required: false,
+        default: false
     }
 });
 

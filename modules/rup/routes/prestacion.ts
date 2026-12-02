@@ -20,7 +20,7 @@ import { registrosProfundidad } from '../controllers/rup';
 import { buscarYCrearSolicitudes, getDetalleSolicitud } from '../controllers/solicitudes.controller';
 import { IPrestacionDoc } from '../prestaciones.interface';
 import { Prestacion } from '../schemas/prestacion';
-import { ambitoOrigenValido } from '../ambito-origen';
+import { ambitoOrigenValido, filtroAmbitoOrigen } from '../ambito-origen';
 import { Auth } from './../../../auth/auth.class';
 import { parseDate } from './../../../shared/parse';
 import { Agenda } from '../../turnos/schemas/agenda';
@@ -542,7 +542,7 @@ router.get('/prestaciones', async (req: any, res, next) => {
         query.where('solicitud.organizacion.id').equals(req.query.organizacion);
     }
     if (req.query.ambitoOrigen) {
-        query.where('solicitud.ambitoOrigen').equals(req.query.ambitoOrigen);
+        query.and([filtroAmbitoOrigen(req.query.ambitoOrigen as string, String(req.query.incluirConTurno) === 'true')]);
     }
 
     if (req.query.efectorRestringido) {
