@@ -30,7 +30,7 @@ function turno() {
 class FirmaFixture extends InformeRupFirma {
     async process() {
         this.data = {
-            firma: loadImage('templates/matriculaciones/img/firma-supervisor.png'),
+            firma: loadImage('templates/rup/informes/img/firmas/firma-1.png'),
             detalle: 'FERNÁNDEZ, LUIS',
             detalle2: 'HOSPITAL PROVINCIAL NEUQUEN ',
             matriculas: 'Médico MP 1234<br>Especialista en Clínica Médica ME 567'
