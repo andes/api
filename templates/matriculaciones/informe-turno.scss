@@ -1,81 +1,46 @@
-header {
-    .contenedor-data-origen {
-        display: inline-block;
-        width: 100%;
+@import '../_base/tipografia';
 
-        .contenedor-principal-data {
-            display: inline-block;
-            margin-top: 0.25cm;
-            margin-bottom: 0.25cm;
-            width: 50%;
-
-            &:nth-of-type(2) {
-                float: right;
-            }
-        }
-    }
+// Márgenes laterales en los bloques y no en html: en el template del header Chromium fija el ancho del body
+// al de la página, y un padding en html lo corre a la derecha y recorta el logo de ese lado.
+html {
+    margin: 0;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
 }
 
-.contenedor-secundario {
-    display: block;
-
-    &.horizontal {
-        float: right;
-        margin-bottom: .25cm;
-
-        hr {
-            margin: 0 0;
-        }
-    }
-
-    &.vertical {
-        margin-bottom: .25cm;
-    }
-
-    font-size: .25cm;
+body {
+    margin: 0;
 }
 
+// Header de página: el logo (621x53) a 18.9cm de ancho mide ~1.6cm de alto. Más el ~0.5cm que Chromium deja
+// arriba del template, termina a ~2.4cm, dentro del margen superior de 3cm de la ruta.
 .logoHeader {
-    width: 100%;
+    display: block;
+    width: 90%;
+    margin: .3cm auto 0;
 }
 
 main {
-    font-size: 0.7rem;
-    margin-top: 2rem;
+    margin: 0 1cm;
+    font-size: $pdf-texto;
 }
 
-section {
-    margin-top: 2rem;
-    p {
-        margin-top: 1.5rem;
-    }
-}
-
-html {
-    display: inline-block;
-    padding: 0 2rem;
-    margin: 0;
-    font-family: sans-serif;
-}
-.contenedor-informe {
-        .cabezal-conceptos {
-            display: inline-block; // height: 8mm; // margin-top: 0.5cm;
-            margin-right: 0.25cm;
-            width: 100%;
-        }
+.contenedor-secundario h2 {
+    margin: .2cm 0 .5cm;
+    font-size: $pdf-titulo-principal;
+    font-weight: $pdf-negrita;
 }
 
 .table {
     border-collapse: collapse;
     border-spacing: 0;
-    page-break-inside: auto
+    page-break-inside: auto;
 }
 
 .table tr {
-    margin: 0cm !important;
-    padding: 0cm;
     page-break-inside: avoid;
-    page-break-after: auto
+    page-break-after: auto;
 }
 
 .table thead {
@@ -84,27 +49,13 @@ html {
 
 .table thead tr th {
     border: 0.03cm solid lightgray;
-    font-size: .275cm;
-    padding: 0.05cm;
-    margin: 0cm !important;
-    border-spacing: 0;
-
+    font-size: $pdf-texto;
+    font-weight: $pdf-negrita;
+    padding: 0.05cm 0.1cm;
 }
 
 .table tbody tr td {
     border: 0.03cm solid lightgray;
-    font-size: 0.25cm;
-    padding: 0.08cm;
-    margin: 0cm !important;
-    border-spacing: 0;
-    page-break-inside: avoid;
-    page-break-after: auto
-}
-
-.resumen .table thead tr th {
-    font-size: .20cm !important;
-}
-
-.resumen .table tbody tr td {
-    font-size: .20cm !important;
+    font-size: $pdf-texto;
+    padding: 0.08cm 0.1cm;
 }

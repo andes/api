@@ -1,18 +1,26 @@
+@import '../_base/tipografia';
+
+$borde-tabla: 1px solid #c8c8c8;
+
+// Márgenes laterales en los bloques y no en html: en el template del header Chromium fija el ancho del body
+// al de la página, y un padding en html lo corre a la derecha y recorta el logo de ese lado.
 html {
-    display: inline-block;
-    padding: 0 2rem;
-    font-family: sans-serif;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
 }
 
 body {
     margin: 0; //Override
 }
 
+// Header de página: Chromium deja ~0.5cm arriba del template; con este margen la línea de abajo queda a ~1.9cm,
+// dentro del margen superior de 2.5cm de la ruta.
 .contenedor-logos {
-    margin-top: .50cm;
-    width: 100%;
-    padding-bottom: 30px;
+    margin: .5cm 1cm 0;
+    padding-bottom: .3cm;
     border-bottom: solid 2px black;
+    overflow: hidden; // contiene los logos flotados para que el borde quede debajo
 
     .logo-adicional {
         filter: grayscale(100%);
@@ -23,39 +31,58 @@ body {
     }
 
     .logo-andes {
-        float: left; // display: inline-block; // width: 300px;
+        float: left;
         height: .55cm;
-        width: auto; // margin-left: 2cm; // float: right;
+        width: auto;
     }
 }
 
 .bordered-section {
-    line-height: 1.1rem;
-    font-size: 0.6rem;
+    margin: 0 1cm;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
 }
 
-header{
-    font-size: smaller;
+.datos-agenda {
+    margin: .4cm 0 .1cm;
+
+    .col {
+        margin-bottom: .1cm;
+    }
 }
 
-label{
-    font-weight:bolder;
+label {
+    font-weight: $pdf-negrita;
     text-transform: uppercase;
+}
+
+.nota {
+    font-size: $pdf-rotulo;
 }
 
 .table {
     width: 100%;
+    margin-top: .3cm;
     border-collapse: collapse;
     border-spacing: 0;
-    page-break-inside: auto
+    // anchos fijos por columna: todas las tablas (bloques y sobreturnos) quedan alineadas entre sí
+    table-layout: fixed;
+    page-break-inside: auto;
+
+    .col-hora { width: 5%; }
+    .col-documento { width: 12%; }
+    .col-obra-social { width: 16%; }
+    .col-paciente { width: 17%; }
+    .col-estado { width: 7%; }
+    .col-nacimiento { width: 6%; }
+    .col-sexo { width: 6%; }
+    .col-diagnostico { width: 16%; }
+    .col-marca { width: 5%; }
 }
 
 .table tr {
-    border: 1px solid #eceeef;
-    margin: 0cm !important;
-    padding: 0;
     page-break-inside: avoid;
-    page-break-after: auto
+    page-break-after: auto;
 }
 
 .table thead {
@@ -63,43 +90,45 @@ label{
 }
 
 .table thead tr th {
-    border: 1px solid #eceeef;
-    font-weight:normal;
-    font-size: 6px;
-    margin: 0 !important;
-    padding: 0;
-    font-weight: bold;
+    border: $borde-tabla;
+    font-size: $pdf-rotulo;
+    font-weight: $pdf-negrita;
+    padding: .08cm .1cm;
+}
 
+.table thead tr th.titulo-bloque {
+    border: none;
+    padding: .1cm 0;
+    text-align: left;
+    font-size: $pdf-subtitulo;
+
+    .descripcion {
+        margin-left: .3cm;
+        font-weight: $pdf-normal;
+        font-size: $pdf-texto;
+    }
 }
 
 .table tbody tr td {
-    border: 1px solid #eceeef;
-    font-weight: normal;
-    font-size: .20cm;
-    margin: 0cm !important;
-    border-spacing: 0;
-    page-break-inside: avoid;
-    page-break-after: auto;
-    padding: 0;
-    width: auto;
+    border: $borde-tabla;
+    font-size: $pdf-texto;
+    font-weight: $pdf-normal;
+    // alto mínimo para que el diagnóstico y las marcas se puedan completar a mano
+    height: .6cm;
+    padding: .05cm .1cm;
     text-align: center;
+    word-wrap: break-word;
 }
 
-.diagnostico{
-    width:230px !important;
-}
-
-.firma{
-    display: flex;
-    justify-content: end;
+.firma {
     float: right;
-    margin-top: 50px;
-    text-align: right;
-    border-top: 1px solid #000000;
     width: 25%;
-    
+    margin-top: 1.5cm;
+    border-top: 1px solid #000000;
+    text-align: right;
+    page-break-inside: avoid;
 }
 
-.firma label{
-    text-transform:capitalize;
+.firma label {
+    text-transform: capitalize;
 }
