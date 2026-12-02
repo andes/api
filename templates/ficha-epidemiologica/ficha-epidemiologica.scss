@@ -2,6 +2,11 @@
 
 // También llega a los templates de header y footer: el padding deja el mismo margen lateral en todo el documento.
 // border-box: en esos templates Chromium le da al body el ancho de la página y el padding lo desbordaría.
+// Mismo margen lateral en header/footer (lo aplica InformePDF.wrapTemplate).
+:root {
+    --pdf-margen-lateral: 1.5cm;
+}
+
 body {
     box-sizing: border-box;
     margin: 0;

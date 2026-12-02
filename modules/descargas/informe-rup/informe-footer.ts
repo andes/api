@@ -60,7 +60,7 @@ export class InformeRupFooter extends HTMLComponent {
         this.data = {
             usuario: this.user.usuario,
             organizacion: {
-                nombre: this.organizacion ? this.organizacion.nombre.replace(' - ', '</br>') : '',
+                nombre: this.organizacion ? this.organizacion.nombre.replace(/ - /g, '<br>') : '',
                 direccion: this.organizacion ? this.organizacion.direccion.valor + ', ' + this.organizacion.direccion.ubicacion.localidad.nombre : ''
             },
             hora: moment().format('DD/MM/YYYY HH:mm'),

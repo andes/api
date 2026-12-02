@@ -15,9 +15,9 @@ body {
 }
 
 // Header de página: Chromium deja ~0.5cm arriba del template; con este margen la línea de abajo queda a ~1.9cm,
-// dentro del margen superior de 2.5cm de la ruta.
+// dentro del margen superior de 2.5cm de la ruta. El margen lateral lo pone InformePDF.wrapTemplate.
 .contenedor-logos {
-    margin: .5cm 1cm 0;
+    margin: .5cm 0 0;
     padding-bottom: .3cm;
     border-bottom: solid 2px black;
     overflow: hidden; // contiene los logos flotados para que el borde quede debajo

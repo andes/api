@@ -40,7 +40,7 @@ export class InformeCDAFooter extends HTMLComponent {
         this.data = {
             usuario: usuario || {},
             organizacion: {
-                nombre: organizacion?.nombre?.replace(' - ', '</br>') || '',
+                nombre: organizacion?.nombre?.replace(/ - /g, '<br>') || '',
                 direccion: this.getDireccion(organizacion)
             },
             hora: moment().format('DD/MM/YYYY HH:mm'),

@@ -3,6 +3,11 @@
 // También llega al template del header: el padding alinea los logos con el cuerpo.
 // border-box: en ese template Chromium le da al body el ancho de la página y el padding lo desbordaría.
 // (Antes esto estaba en `html { display: inline-block }`, que en el header achicaba el ancho al de los logos.)
+// Mismo margen lateral en header/footer (lo aplica InformePDF.wrapTemplate).
+:root {
+    --pdf-margen-lateral: 1.1cm;
+}
+
 body {
     box-sizing: border-box;
     margin: 0;

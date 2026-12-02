@@ -5,45 +5,57 @@
 // Todo font-size sale de la escala de _base/_tipografia (rótulo 7 / texto 8 / subtítulo 9 / título 10 / principal 12 pt).
 
 html {
-    padding: 0 1cm;
     font-family: $pdf-fuente;
     font-size: $pdf-texto;
     line-height: $pdf-interlineado;
 }
 
+// El margen lateral va en el body, no en html: este css también se inyecta en los templates de header/footer, y
+// ahí un padding en html empuja el contenido fuera de la hoja; en el body da el mismo margen en las tres zonas.
 body {
     margin: 0; //Override
+    padding: 0 1cm;
 }
 
 // Header
 
 .contenedor-logos {
-    display: inline-block;
-    height: 1cm;
-    width: 90%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5cm;
+    min-height: 1cm;
+    width: 100%;
 
     .contenedor-logo-efector {
-        margin-top: .05cm;
-        display: inline-block;
-        height: 1cm;
-        width: 40%;
+        flex: 0 1 55%;
+        min-width: 0;
 
         .logo-efector {
+            display: block;
             height: .75cm;
             width: auto;
             max-width: 7cm;
         }
 
+        // La mayoría de los efectores no tiene logo y se muestra el nombre: a lo sumo dos líneas, para que el header
+        // no crezca con nombres largos.
         .no-logo-efector {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
             font-size: $pdf-titulo;
             font-weight: $pdf-negrita;
+            line-height: 1.15;
         }
     }
 
     .contenedor-logos-secundarios {
-        margin-top: .15cm;
-        float: right;
-        width: 40%;
+        display: flex;
+        align-items: center;
+        gap: .4cm;
+        flex: 0 0 auto;
 
         .logo-adicional {
             filter: grayscale(100%);
@@ -52,23 +64,32 @@ body {
         }
 
         .logo-andes {
-            float: right;
             height: .45cm;
             width: auto;
         }
     }
 }
 
+// Dos columnas con flex: con dos inline-block del 48% más el espacio entre ellos la columna derecha se salía de la hoja.
 .contenedor-data-origen {
-    display: inline-block;
+    display: flex;
+    gap: .6cm;
     width: 100%;
 
     .contenedor-principal-data {
-        display: inline-block;
+        flex: 1 1 0;
+        min-width: 0;
         margin-top: 0.15cm;
         margin-bottom: 0.1cm;
-        width: 48%;
-        vertical-align: top;
+    }
+
+    // Nombres de paciente, efector u obra social larguísimos: a lo sumo dos líneas.
+    h4,
+    h5 {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
     }
 }
 
@@ -262,16 +283,25 @@ main {
             font-size: $pdf-texto;
             font-weight: $pdf-normal;
 
-            // El valor es HTML del editor de texto: trae sus propios <p> y a veces estilos pegados de otro
-            // documento (tamaño, fuente). Se normaliza para que todo el texto clínico quede igual.
-            p,
-            span,
-            div,
-            li,
-            font {
+            // El valor es HTML del editor de texto (ngx-simple-text-editor en la app): <font size> del selector de
+            // tamaño, y lo que se pega desde Word o una web (estilos inline, <h1>, tablas con anchos fijos). Se
+            // normaliza para que todo el texto clínico quede igual y nada se salga de la hoja.
+            overflow-wrap: anywhere;
+
+            * {
                 font-size: inherit !important;
                 font-family: inherit !important;
                 line-height: inherit !important;
+            }
+
+            table,
+            img {
+                max-width: 100% !important;
+            }
+
+            table {
+                width: auto !important;
+                border-collapse: collapse;
             }
 
             p {
@@ -331,9 +361,30 @@ main {
         }
 
         // Sin break-inside: avoid; una observación larga que no entra en el resto de la hoja dejaba la página en blanco.
-        .subregistro {
+        // El flex va solo en los bloques: en <small class="subregistro"> (texto del editor) cada <b>, <span> o
+        // texto suelto quedaba en su propia línea.
+        div.subregistro {
             display: flex;
             flex-direction: column;
+        }
+
+        small.subregistro {
+            display: block;
+        }
+
+        // Moléculas dentro de otra molécula: su título va más chico y sus valores con sangría.
+        .molecula-base .titulo-anidado > p {
+            font-size: $pdf-texto;
+        }
+
+        .molecula-base .molecula-base {
+            margin-left: .4cm;
+        }
+
+        // Un adjunto o el odontograma no se parten entre hojas: el título quedaba al pie y la imagen en la siguiente.
+        .adjuntos-grid > .subregistro,
+        .odontograma-bloque {
+            break-inside: avoid;
         }
 
         // En las moleculas, el valor sigue al titulo aunque el hijo use saltos propios.
@@ -372,7 +423,7 @@ main {
 .contenedor-firmas {
     display: inline;
     float: right;
-    margin-top: 2cm;
+    margin-top: 1cm;
     margin-bottom: 0.5cm;
     text-align: center;
 
@@ -390,15 +441,20 @@ main {
 
 }
 
+// Footer en una fila flex: con columnas flotantes de 3cm, un efector o una dirección largos lo hacían más alto
+// que el margen inferior. Orden visual: logo, nota, validado, impreso, efector.
 .contenedor-zocalo {
-    display: inline-block;
+    display: flex;
+    align-items: flex-start;
+    gap: .35cm;
+    width: 100%;
 
     img {
-        float: left;
+        flex: 0 0 auto;
 
         &.logo-pdp {
             height: 1cm;
-            margin-top: 0.5cm;
+            margin-top: 0.1cm;
             width: auto;
             filter: grayscale(100%);
         }
@@ -409,30 +465,37 @@ main {
         }
     }
 
-    .contenedor-data-pdp {
-        width: 37%;
-        display: inline-block;
-        margin-left: 0.5cm;
-        text-align: justify;
-    }
-
+    .contenedor-data-pdp,
     .contenedor-data-pdpCenso {
-        width: 50%;
-        display: inline-block;
-        margin-left: 0.5cm;
+        flex: 2.4 1 0;
+        min-width: 0;
         text-align: justify;
     }
 
     .contenedor-data-impresion,
     .contenedor-data-organizacion {
-        float: right;
-        max-width: 3cm;
-        margin-left: 0.25cm;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .contenedor-data-impresion {
+        order: 3;
+    }
+
+    article.contenedor-data-impresion:last-of-type {
+        order: 2;
     }
 
     .contenedor-data-organizacion {
+        order: 4;
         text-align: left;
-        margin-right: 2cm;
+
+        h6 {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            overflow: hidden;
+        }
     }
 }
 

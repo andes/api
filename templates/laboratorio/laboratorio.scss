@@ -97,9 +97,16 @@ hr {
 .small {
     font-size: $pdf-rotulo;
     font-style: italic;
+    overflow-wrap: anywhere;
+
+    // El valor de referencia llega como HTML del sistema de laboratorio (hasHtml): sus tamaños y fuentes no
+    // pueden ganarle a la escala del informe.
+    * {
+        font-size: inherit !important;
+        font-family: inherit !important;
+    }
 
     p {
-        font-size: inherit;
         margin: 0 0 .1cm 0;
 
         &:last-child {
