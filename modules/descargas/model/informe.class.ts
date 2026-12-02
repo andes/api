@@ -8,9 +8,15 @@ import { htmlToPdfBuffer } from '../../../utils/pdf/puppeteer';
    Liberation Sans es la que instala la imagen (Dockerfile); Arial/Helvetica cubren el entorno local. */
 export const PDF_FONT_FAMILY = '\'Liberation Sans\', Arial, Helvetica, sans-serif'; // comillas simples: va dentro de style="..."
 
-// Lo mismo que hereda el cuerpo de un documento sin estilos: 16px y la fuente de los informes.
-const TEMPLATE_BASE_STYLE = `display: block; width: 100%; font-family: ${PDF_FONT_FAMILY}; font-size: 16px;`
-    + ' -webkit-print-color-adjust: exact; print-color-adjust: exact;';
+// Lo mismo que hereda el cuerpo de un documento sin estilos: 16px y la fuente de los informes. El margen lateral
+// es el del cuerpo del informe: cada hoja de estilos lo declara en --pdf-margen-lateral (1cm si no lo hace).
+const TEMPLATE_BASE_STYLE = 'display: block; width: 100%; box-sizing: border-box; padding: 0 var(--pdf-margen-lateral, 1cm);'
+    + ` font-family: ${PDF_FONT_FAMILY}; font-size: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact;`;
+
+/* En los templates, el padding/margen que cada informe le pone a html o body desplaza el contenido pero no lo
+   angosta (Chromium mete el template en un contenedor del ancho de la hoja) y lo que sobra se corta a la derecha.
+   Se anula ahí y el margen lateral lo pone el contenedor. */
+const TEMPLATE_RESET = '<style>html, body { margin: 0 !important; padding: 0 !important; }</style>';
 
 export type InformePdfOptions = {
     format?: 'A4' | 'Letter';
@@ -44,6 +50,7 @@ export class InformePDF extends HTMLComponent {
         return `
             <div style="${TEMPLATE_BASE_STYLE}">
                 ${css ? `<style>${css}</style>` : ''}
+                ${TEMPLATE_RESET}
                 <${tag} id="${id}">
                     ${innerHtml || '<span></span>'}
                 </${tag}>

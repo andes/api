@@ -64,6 +64,15 @@ describe('InformePDF', () => {
             expect(PDF_FONT_FAMILY).toContain('Liberation Sans');
         });
 
+        // Un padding en html/body del informe corre el contenido del template sin angostarlo y lo corta a la derecha.
+        it('anula padding y margen de html/body dentro del template y pone el margen lateral en el contenedor', () => {
+            const html = informe.wrapTemplate('<b>x</b>', 'body { padding: 0 1cm; }', 'header');
+            const css = html.indexOf('body { padding: 0 1cm; }');
+            const reset = html.indexOf('html, body { margin: 0 !important; padding: 0 !important; }');
+            expect(reset).toBeGreaterThan(css);
+            expect(html.match(/^<div style="([^"]*)">/)[1]).toContain('padding: 0 var(--pdf-margen-lateral, 1cm)');
+        });
+
         it('incluye el css del informe dentro del template', () => {
             const html = informe.wrapTemplate('<b>x</b>', '.dato { color: red; }', 'footer');
             expect(html).toContain('<style>.dato { color: red; }</style>');
