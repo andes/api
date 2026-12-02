@@ -4,6 +4,14 @@ import * as scss from 'sass';
 import { HTMLComponent } from './html-component.class';
 import { htmlToPdfBuffer } from '../../../utils/pdf/puppeteer';
 
+/* Familia con nombre propio: en los templates de header/footer la genérica `sans-serif` no resuelve.
+   Liberation Sans es la que instala la imagen (Dockerfile); Arial/Helvetica cubren el entorno local. */
+export const PDF_FONT_FAMILY = `'Liberation Sans', Arial, Helvetica, sans-serif`; // comillas simples: va dentro de style="..."
+
+// Lo mismo que hereda el cuerpo de un documento sin estilos: 16px y la fuente de los informes.
+const TEMPLATE_BASE_STYLE = `display: block; width: 100%; font-family: ${PDF_FONT_FAMILY}; font-size: 16px;`
+    + ' -webkit-print-color-adjust: exact; print-color-adjust: exact;';
+
 export type InformePdfOptions = {
     format?: 'A4' | 'Letter';
     margin?: {
@@ -23,14 +31,22 @@ export class InformePDF extends HTMLComponent {
     stylesUrl: string[];
 
 
-    wrapTemplate(innerHtml: string, css: string) {
-        /*  Puppeteer requiere que header/footer sean “un solo nodo"
-            por eso se envuelve el html en un div y se incluye el css para que se aplique a header/footer
+    wrapTemplate(innerHtml: string, css: string, tag: 'header' | 'footer') {
+        /*  Puppeteer requiere que header/footer sean “un solo nodo", por eso se envuelve el html y se incluye el css.
+            Chromium dibuja estos templates aparte del cuerpo y no les pasa sus estilos: la familia genérica
+            sans-serif cae en una serif y el tamaño base es casi 0, así que todo texto sin tamaño propio sale
+            invisible. Por eso el contenedor externo fija fuente y tamaño base como los del cuerpo.
+            Adentro van <header id="pageHeader"> / <footer id="pageFooter">, los mismos nodos que armaba html-pdf,
+            para que los estilos de cada informe que apuntan a header/footer sigan aplicando (por eso la base
+            va en el contenedor y no inline en ellos: un estilo inline les ganaría a esas reglas).
         */
+        const id = tag === 'header' ? 'pageHeader' : 'pageFooter';
         return `
-            <div style="width: 100%;">
+            <div style="${TEMPLATE_BASE_STYLE}">
                 ${css ? `<style>${css}</style>` : ''}
-                ${innerHtml || '<span></span>'}
+                <${tag} id="${id}">
+                    ${innerHtml || '<span></span>'}
+                </${tag}>
             </div>
         `.trim();
     }
@@ -66,8 +82,8 @@ export class InformePDF extends HTMLComponent {
         };
         const css = this.data?.css || '';
 
-        const headerTemplate = this.wrapTemplate(this.data?.header, css);
-        const footerTemplate = this.wrapTemplate(this.data?.footer, css);
+        const headerTemplate = this.wrapTemplate(this.data?.header, css, 'header');
+        const footerTemplate = this.wrapTemplate(this.data?.footer, css, 'footer');
         const bodyHtml = this.buildBodyHtml(css, this.data?.body);
 
         return htmlToPdfBuffer(bodyHtml, {
