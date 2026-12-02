@@ -81,6 +81,7 @@ export class InformePDF extends HTMLComponent {
             }
         };
         const css = this.data?.css || '';
+        this.dumpParaHarness(options);
 
         const headerTemplate = this.wrapTemplate(this.data?.header, css, 'header');
         const footerTemplate = this.wrapTemplate(this.data?.footer, css, 'footer');
@@ -96,6 +97,22 @@ export class InformePDF extends HTMLComponent {
             preferCSSPageSize: true,
             timeoutMs: 180000
         });
+    }
+
+    /* Solo desarrollo: con PDF_DUMP_DIR, guarda el html/css ya renderizado de cada informe para que
+       scripts/pdf-harness lo vuelva a dibujar sin base de datos. Los datos son reales: no usar en producción. */
+    private dumpParaHarness(options: InformePdfOptions) {
+        const dir = process.env.PDF_DUMP_DIR;
+        if (!dir) {
+            return;
+        }
+        try {
+            fs.mkdirSync(dir, { recursive: true });
+            const archivo = path.join(dir, `${this.constructor.name}-${Date.now()}.json`);
+            fs.writeFileSync(archivo, JSON.stringify({ data: this.data, options }));
+        } catch {
+            // un dump fallido no puede romper la descarga
+        }
     }
 
     public async process() {
