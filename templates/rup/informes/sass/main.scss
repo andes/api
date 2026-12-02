@@ -73,14 +73,24 @@ body {
 // Dos columnas con flex: con dos inline-block del 48% más el espacio entre ellos la columna derecha se salía de la hoja.
 .contenedor-data-origen {
     display: flex;
-    gap: .6cm;
+    flex-wrap: wrap;
     width: 100%;
+
+    // El header de censo pone los <hr> dentro de esta sección: ocupan su propia fila, no una columna.
+    > hr {
+        flex: 0 0 100%;
+    }
 
     .contenedor-principal-data {
         flex: 1 1 0;
         min-width: 0;
         margin-top: 0.15cm;
         margin-bottom: 0.1cm;
+    }
+
+    // Separación solo entre las columnas del header (sin gap: la vacuna usa esta sección con dos bloques del 50%).
+    .contenedor-principal-data + .contenedor-principal-data {
+        margin-left: .6cm;
     }
 
     // Nombres de paciente, efector u obra social larguísimos: a lo sumo dos líneas.
