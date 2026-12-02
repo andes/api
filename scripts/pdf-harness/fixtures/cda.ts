@@ -29,5 +29,5 @@ class InformeCDAFixture extends InformePDF {
 
 // Las rutas de CDA (modules/cda/routes/cda.ts, export HUDS) usan los márgenes por defecto.
 export const FIXTURES: Fixtures = {
-    'cda': { crear: () => new InformeCDAFixture() }
+    cda: { crear: () => new InformeCDAFixture() }
 };

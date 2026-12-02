@@ -32,7 +32,7 @@ function turnos(desde: string, cantidad: number, offset: number) {
         const n = offset + i;
         const t: any = { horaInicio: hora, estado: 'asignado', tipoTurno: n % 4 === 1 ? 'profesional' : 'programado' };
         if (n % 5 === 3) {
-            t.estado = 'disponible';  // turno libre: sin paciente
+            t.estado = 'disponible'; // turno libre: sin paciente
         } else {
             t.paciente = paciente(n, n % 7 === 4 ? { alias: 'SOFI' } : {});
         }
@@ -89,5 +89,5 @@ class AgendaFixture extends InformePDF {
 
 // Mismas opciones que la ruta /agenda/:id en modules/descargas/routes/descargas.ts
 export const FIXTURES: Fixtures = {
-    'agenda': { crear: () => new AgendaFixture(), opciones: { margin: { top: '2.5cm', bottom: '1.5cm' }, landscape: true } }
+    agenda: { crear: () => new AgendaFixture(), opciones: { margin: { top: '2.5cm', bottom: '1.5cm' }, landscape: true } }
 };

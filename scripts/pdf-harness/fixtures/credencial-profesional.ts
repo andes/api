@@ -17,9 +17,9 @@ function qrFalso(): string {
     let semilla = 7;
     for (let y = 0; y < n; y++) {
         for (let x = 0; x < n; x++) {
-            semilla = (Math.imul(semilla, 1103515245) + 12345) >>> 0;
+            semilla = (semilla * 16807) % 2147483647; // Park-Miller: determinístico y sin operadores de bits
             const enFinder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
-            if (!enFinder && (semilla >>> 16) % 2) {
+            if (!enFinder && Math.floor(semilla / 65536) % 2) {
                 celdas.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
             }
         }

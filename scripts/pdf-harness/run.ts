@@ -63,10 +63,10 @@ async function main() {
             const pdf = await crear().informe(opciones);
             fs.writeFileSync(path.join(out, `${nombre}.pdf`), pdf);
             manifiesto[`${nombre}.pdf`] = margenesCm(opciones);
-            console.log(`ok   ${nombre} (${pdf.length} bytes)`);
+            process.stdout.write(`ok   ${nombre} (${pdf.length} bytes)\n`);
         } catch (e) {
             fallas++;
-            console.error(`FAIL ${nombre}: ${e.message}`);
+            process.stderr.write(`FAIL ${nombre}: ${e.message}\n`);
         }
     }
     fs.writeFileSync(manifiestoPath, JSON.stringify(manifiesto, null, 2));

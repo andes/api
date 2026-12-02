@@ -53,5 +53,5 @@ class RecetasFixture extends InformePDF {
 
 // Márgenes: los de las rutas de recetas en modules/descargas/routes/descargas.ts.
 export const FIXTURES: Fixtures = {
-    'recetas': { crear: () => new RecetasFixture(), opciones: { margin: { top: '5cm' } } }
+    recetas: { crear: () => new RecetasFixture(), opciones: { margin: { top: '5cm' } } }
 };

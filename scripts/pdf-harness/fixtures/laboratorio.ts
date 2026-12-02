@@ -39,5 +39,5 @@ function laboratorio() {
 }
 
 export const FIXTURES: Fixtures = {
-    'laboratorio': { crear: laboratorio, opciones: { margin: { top: '2cm' } } }
+    laboratorio: { crear: laboratorio, opciones: { margin: { top: '2cm' } } }
 };

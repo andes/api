@@ -6,7 +6,7 @@ import { htmlToPdfBuffer } from '../../../utils/pdf/puppeteer';
 
 /* Familia con nombre propio: en los templates de header/footer la genérica `sans-serif` no resuelve.
    Liberation Sans es la que instala la imagen (Dockerfile); Arial/Helvetica cubren el entorno local. */
-export const PDF_FONT_FAMILY = `'Liberation Sans', Arial, Helvetica, sans-serif`; // comillas simples: va dentro de style="..."
+export const PDF_FONT_FAMILY = '\'Liberation Sans\', Arial, Helvetica, sans-serif'; // comillas simples: va dentro de style="..."
 
 // Lo mismo que hereda el cuerpo de un documento sin estilos: 16px y la fuente de los informes.
 const TEMPLATE_BASE_STYLE = `display: block; width: 100%; font-family: ${PDF_FONT_FAMILY}; font-size: 16px;`

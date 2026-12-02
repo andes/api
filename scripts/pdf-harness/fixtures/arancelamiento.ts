@@ -67,6 +67,6 @@ class ArancelamientoFixture extends Arancelamiento {
 const opciones = { margin: { top: '3cm' } };
 
 export const FIXTURES: Fixtures = {
-    'arancelamiento': { crear: () => new ArancelamientoFixture(HOSPITAL, true), opciones },
+    arancelamiento: { crear: () => new ArancelamientoFixture(HOSPITAL, true), opciones },
     'arancelamiento-sin-firma': { crear: () => new ArancelamientoFixture(CENTRO, false), opciones }
 };
