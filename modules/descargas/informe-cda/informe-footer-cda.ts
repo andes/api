@@ -4,8 +4,6 @@ import { HTMLComponent } from '../model/html-component.class';
 
 export class InformeCDAFooter extends HTMLComponent {
     template = `
-    <!-- Firmas -->
-        <span class="contenedor-firmas"></span>
         <hr>
         <span class="contenedor-zocalo">
             <img class="logo-pdp" src="data:image/png;base64,{{ logos.pdp }}">
@@ -29,10 +27,10 @@ export class InformeCDAFooter extends HTMLComponent {
                     {{ hora }}hs
                 </h6>
             </article>
-            <hr>
-            <span class="numeracion">
-                {{{ numeracionHTML }}}
-            </span>
+        </span>
+        <hr>
+        <span class="numeracion">
+            {{{ numeracionHTML }}}
         </span>
     `;
 

@@ -6,8 +6,6 @@ import * as moment from 'moment';
 
 export class InformeRupFooter extends HTMLComponent {
     template = `
-        <!-- Firmas -->
-        <span class="contenedor-firmas"></span>
         <hr>
         <span class="contenedor-zocalo">
             <img class="logo-pdp" src="data:image/png;base64,{{ logos.pdp }}">

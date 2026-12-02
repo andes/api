@@ -21,21 +21,16 @@ export class InformeCDABody extends HTMLComponent {
                     </div>
                 </article>
                 <hr>
-                <div>
-                </br>
-                <h6>
-                    <b>Codificación:</b> {{{codificacion.codigo}}} - {{{codificacion.nombre}}}
-                    </br></br>
-                    <b>Registros de la consulta:</b>  
+                <div class="contenido-cda">
+                    <p><b>Codificación:</b> {{{codificacion.codigo}}} - {{{codificacion.nombre}}}</p>
+                    <p><b>Registros de la consulta:</b></p>
                     {{#if codificacion.registros}}
                         {{#each codificacion.registros}}
-                            </br>
-                            {{{this}}}
+                            <p>{{{this}}}</p>
                         {{/each}}
                     {{else}}
-                        Sin registros
+                        <p>Sin registros</p>
                     {{/if}}
-                </h6>    
                 </div>
             </section>
         </main>

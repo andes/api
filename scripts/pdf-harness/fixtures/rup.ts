@@ -26,7 +26,7 @@ export const paciente = {
     carpetaEfectores: [{ organizacion: { _id: 'org1' }, nroCarpeta: '12345' }]
 };
 
-function prestacionRup(validada: boolean) {
+export function prestacionRup(validada: boolean) {
     return {
         inicio: 'top',
         paciente: { obraSocial: { financiador: 'INSTITUTO DE SEGURIDAD SOCIAL DEL NEUQUEN', numeroAfiliado: '99887766' } },
