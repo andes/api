@@ -7,30 +7,21 @@ export class InformeRupBody extends HTMLComponent {
     template = `
         <main>
             <section class="contenedor-informe">
-                <article class="cabezal-conceptos horizontal">
-                    <div class="contenedor-bloque-texto w-50" >
+                <span class="cabezal-conceptos horizontal">
+                    <div class="contenedor-bloque-texto w-50">
                         <div class="tipo-prestacion">
                             {{ titulo }}
                         </div>
                     </div>
-
-                    <div class="contenedor-bloque-texto ">
+                    <div class="contenedor-bloque-texto">
                         <h6 class="bolder">
                             Fecha Consulta
                         </h6>
                         <h6>
                             {{ fechaEjecucion }}hs
                         </h6>
-                        </div>
-                        <div class="contenedor-bloque-texto ">
-                        <h6 class="bolder">
-                            Inicio de Prestación
-                        </h6>
-                        <h6>
-                            {{ fechaPrestacion }}hs
-                        </h6>
                     </div>
-                    <div class="contenedor-bloque-texto ">
+                    <div class="contenedor-bloque-texto">
                         {{#if esValidada}}
                             <h6 class="bolder">
                                 Fecha Validación
@@ -60,6 +51,7 @@ export class InformeRupBody extends HTMLComponent {
                         {{{this}}}
                     {{/each}}
                 </div>
+                
                 {{#if firmaHTML}}
                     {{{ firmaHTML }}}
                 {{/if}}

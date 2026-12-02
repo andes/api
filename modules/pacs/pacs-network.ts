@@ -1,6 +1,7 @@
 import { services } from '../../services';
 import { handleHttpRequest } from '../../utils/requestHandler';
 import { IPacsConfig } from './pacs-config.schema';
+import { hasDicomResults } from './pacs-reconciliation';
 
 
 export async function loginPacs(pacsConfig: IPacsConfig) {
@@ -38,9 +39,55 @@ export async function createWorkList(pacsConfig: IPacsConfig, data: any, token: 
     return response;
 }
 
+function isEmptyQidoParseError(err: unknown): boolean {
+    const msg = err instanceof Error ? err.message : String(err);
+    return /Unexpected end of JSON input/i.test(msg);
+}
 
-export async function enviarInforme(pacsConfig: IPacsConfig, uid: string, data: any, pdf: any, token: string) {
-    const fs = require('fs');
+export async function studyExists(pacsConfig: IPacsConfig, studyUID: string, token: string): Promise<boolean> {
+    try {
+        const response = await services.get('dcm4chee-buscar-series-estudio').exec({
+            host: pacsConfig.host,
+            aet: pacsConfig.aet,
+            token,
+            studyUID,
+            limit: 1
+        });
+        return hasDicomResults(response);
+    } catch (err) {
+        // QIDO vacío responde 204 y @andes/services falla al parsear el body.
+        if (isEmptyQidoParseError(err)) {
+            return false;
+        }
+        throw err;
+    }
+}
+
+export async function searchStudies(
+    pacsConfig: IPacsConfig,
+    patientID: string,
+    studyDate: string,
+    token: string
+): Promise<any> {
+    try {
+        return await services.get('dcm4chee-buscar-estudios').exec({
+            host: pacsConfig.host,
+            aet: pacsConfig.aet,
+            token,
+            patientID,
+            studyDate
+        });
+    } catch (err) {
+        // Misma convención QIDO: sin coincidencias → 204 sin body.
+        if (isEmptyQidoParseError(err)) {
+            return [];
+        }
+        throw err;
+    }
+}
+
+
+export async function enviarInforme(pacsConfig: IPacsConfig, uid: string, data: any, pdf: Buffer, token: string) {
     const url = `${pacsConfig.host}/dcm4chee-arc/aets/${pacsConfig.aet}/rs/studies/${uid}`;
     const [status, body] = await handleHttpRequest({
         method: 'POST',
@@ -60,7 +107,7 @@ export async function enviarInforme(pacsConfig: IPacsConfig, uid: string, data: 
             {
                 'content-type': 'application/pdf',
                 'content-Location': 'informe.pdf',
-                body: fs.createReadStream(pdf),
+                body: pdf,
             }
         ]
     });

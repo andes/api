@@ -11,7 +11,7 @@ export class MoleculaBaseComponent extends HTMLComponent {
                 </p>
             </div>
         {{/if}}
-        <div {{#if showTitle}}class="subregistro"{{/if}}>
+        <div class="molecula-base{{#if showTitle}} subregistro{{/if}}">
             {{#each registros}}
                 {{{this}}}
             {{/each}}

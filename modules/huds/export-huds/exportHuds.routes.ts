@@ -3,6 +3,7 @@ import { Auth } from '../../../auth/auth.class';
 import { exportHuds } from '../../../utils/roboSender';
 import { ExportHudsModel } from './exportHuds.schema';
 import { getHUDSExportarModel, readFile } from './hudsFiles';
+import { checkHistory } from './exportHuds.controller';
 import { Types } from 'mongoose';
 
 export const ExportHudsRouter = express.Router();
@@ -34,6 +35,18 @@ ExportHudsRouter.post('/export', async (req: any, res, next) => {
     }
     return next(400);
 
+});
+
+ExportHudsRouter.post('/export/check-history', async (req: any, res, next) => {
+    if (!req.body?.pacienteId && !req.body?.prestaciones?.length) {
+        return next(400);
+    }
+    try {
+        const hasHistory = await checkHistory(req.body);
+        return res.json({ hasHistory });
+    } catch (error) {
+        return next(error);
+    }
 });
 
 ExportHudsRouter.post('/export/:id', async (req, res, next) => {
