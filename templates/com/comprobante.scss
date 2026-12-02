@@ -1,18 +1,26 @@
-html {
-    display: inline-block;
-    padding: 0 2rem;
-    font-family: sans-serif;
-    margin-top: 0;
+@import '../_base/tipografia';
+
+// También llega al template del header: el padding alinea los logos con el cuerpo.
+// border-box: en ese template Chromium le da al body el ancho de la página y el padding lo desbordaría.
+// (Antes esto estaba en `html { display: inline-block }`, que en el header achicaba el ancho al de los logos.)
+body {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 1.1cm;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    font-weight: $pdf-normal;
+    line-height: $pdf-interlineado;
 }
 
-body {
-    margin: 0;
+b {
+    font-weight: $pdf-negrita;
 }
 
 .contenedor-logos {
-    margin-top: .50cm;
-    width: 100%;
-    padding-bottom: 30px;
+    display: flow-root; // contiene los logos flotantes: la línea queda siempre debajo de ellos
+    margin-top: .5cm;
+    padding-bottom: .3cm;
     border-bottom: solid 2px black;
 
     .logo-adicional {
@@ -24,33 +32,40 @@ body {
     }
 
     .logo-andes {
-        float: left; // display: inline-block; // width: 300px;
+        float: left;
         height: .55cm;
-        width: auto; // margin-left: 2cm; // float: right;
+        width: auto;
     }
 }
 
 .bordered-section {
-    padding: 1.5rem;
-    line-height: 1.1rem;
-    font-size: 0.6rem;
+    display: flow-root; // contiene la firma flotante
+    padding: .8cm;
+
+    .row {
+        margin-bottom: .1cm;
+    }
+
+    .item-historial {
+        margin-bottom: .3cm;
+        page-break-inside: avoid;
+    }
 }
 
-.leyenda p {
-    font-size: 0.7rem;
+.titulo-seccion {
+    font-size: $pdf-subtitulo;
+    font-weight: $pdf-negrita;
 }
 
 .contenedor-firmas {
-    display: inline;
     float: right;
     margin-top: 2cm;
-    margin-bottom: 0.5cm;
+    margin-bottom: .5cm;
     text-align: center;
+    page-break-inside: avoid;
 
-    >.contenedor-bloque-texto {
-        &:first-child {
-            margin-right: 5rem;
-        }
+    > .contenedor-bloque-texto:first-child {
+        margin-right: 2cm;
     }
 
     img {
@@ -60,6 +75,8 @@ body {
     }
 
     h6 {
-        line-height: 0.5cm;
+        margin: .2cm 0;
+        font-size: $pdf-texto;
+        font-weight: $pdf-negrita;
     }
 }

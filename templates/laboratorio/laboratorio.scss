@@ -1,3 +1,5 @@
+@import '../_base/tipografia';
+
 * {
     box-sizing: border-box;
 }
@@ -10,11 +12,19 @@ footer {
     display: block;
 }
 
+// También llega a los templates de header y footer: el padding los alinea con el cuerpo.
 body {
     margin: 0;
     padding: 0 1cm;
-    font-family: sans-serif;
-    font-size: .3cm;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    font-weight: $pdf-normal;
+    line-height: $pdf-interlineado;
+}
+
+strong,
+b {
+    font-weight: $pdf-negrita;
 }
 
 /* ========================= */
@@ -24,32 +34,33 @@ body {
 .contenedor-secundario {
     display: block;
     text-align: center;
-    font-size: .3cm;
 }
 
 h4,
 h5 {
-    margin: 0.1cm 0;
+    margin: .1cm 0;
 }
 
+// Nombre del efector
 h4 {
-    font-size: .275cm;
+    font-size: $pdf-titulo;
+    font-weight: $pdf-negrita;
 }
 
+// "Resultados de Laboratorio": leyenda sobre el nombre del efector, como en el diseño original
 h5 {
-    font-size: .20cm;
-    font-weight: lighter;
+    font-size: $pdf-subtitulo;
+    font-weight: $pdf-normal;
 }
 
 p {
-    font-size: 0.3cm;
+    font-size: inherit;
 }
 
 hr {
-    margin: 5px 0;
+    margin: .15cm 0;
     width: 100%;
 }
-
 
 .rTable {
     display: table;
@@ -60,14 +71,14 @@ hr {
 
 .rTableRow {
     display: table-row;
+    page-break-inside: avoid;
 }
 
 .rTableCell1,
 .rTableCell2 {
     display: table-cell;
-    padding: 3px 5px;
+    padding: .1cm .18cm;
     vertical-align: top;
-    line-height: 1.2;
 }
 
 .rTableCell1 {
@@ -78,21 +89,18 @@ hr {
     width: 25%;
 }
 
-.rTableCell2:nth-child(2) {
-    text-align: center;
+.subrayado {
+    text-decoration: underline;
 }
 
-.rTableCell2:nth-child(3) {
-    text-align: right;
-}
-
+// Valor de referencia y método/fecha: un escalón por debajo del resultado
 .small {
-    font-size: 0.3cm;
+    font-size: $pdf-rotulo;
     font-style: italic;
 
     p {
         font-size: inherit;
-        margin: 0 0 0.25rem 0;
+        margin: 0 0 .1cm 0;
 
         &:last-child {
             margin-bottom: 0;
@@ -101,25 +109,24 @@ hr {
 
     ul,
     ol {
-        margin: 0 0 0.25rem 0;
-        padding-left: 1.25rem;
+        margin: 0 0 .1cm 0;
+        padding-left: .5cm;
 
         &:last-child {
             margin-bottom: 0;
         }
     }
-
 }
 
 /* ========================= */
-/* HEADER */
+/* HEADER (datos del protocolo) */
 /* ========================= */
 
 .header-table {
     border: 1px solid #000;
-    margin-top: 4px;
-    margin-bottom: 10px;
-    size: 0.3cm;
+    margin-top: .15cm;
+    margin-bottom: .35cm;
+    page-break-inside: avoid;
 }
 
 .header-table .rTableRow:not(:last-child) {
@@ -128,13 +135,8 @@ hr {
 
 .header-table .rTableCell1,
 .header-table .rTableCell2 {
-    padding: 5px 6px;
-    font-size: .3cm;
-    text-align: left !important;
-}
-
-.header-table {
-    page-break-inside: avoid;
+    padding: .18cm .2cm;
+    text-align: left;
 }
 
 /* ========================= */
@@ -142,11 +144,24 @@ hr {
 /* ========================= */
 
 .contenedor-informe {
-    margin-top: 10px;
+    margin-top: .35cm;
+
+    // Con table-layout: fixed los anchos salen de la primera fila (la del área, que suma 125%): se fijan
+    // por columna para que no dependan de qué fila venga primero. Son las mismas proporciones de antes.
+    .rTableCell1,
+    .rTableCell2 {
+        width: 20%;
+
+        &:first-child {
+            width: 40%;
+        }
+    }
 }
 
-.rTableRow {
-    page-break-inside: avoid;
+.titulo-area {
+    font-size: $pdf-subtitulo;
+    text-decoration: underline;
+    padding: .15cm 0 .07cm 0;
 }
 
 /* ========================= */
@@ -154,8 +169,8 @@ hr {
 /* ========================= */
 
 footer {
-    margin-top: 15px;
-    font-size: 0.20cm;
+    margin-top: .5cm;
+    font-size: $pdf-rotulo;
     font-style: italic;
     color: #333;
 }

@@ -1,47 +1,60 @@
+@import '../_base/tipografia';
+
+// También llega a los templates de header y footer: el padding deja el mismo margen lateral en todo el documento.
+// border-box: en esos templates Chromium le da al body el ancho de la página y el padding lo desbordaría.
+body {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 1.5cm;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    font-weight: $pdf-normal;
+    line-height: $pdf-interlineado;
+}
+
+b {
+    font-weight: $pdf-negrita;
+}
+
+.texto-centrado {
+    margin: .3cm 0 .4cm 0;
+    text-align: center;
+    font-size: $pdf-titulo-principal;
+    font-weight: $pdf-negrita;
+    text-decoration: underline;
+}
+
 .contenedor-secundario {
     display: block;
-    width: 100%;
-    margin-left: 1.5cm;
-    font-size: .25cm;
 
     h6 {
-        font-size: 0.3cm;
-        margin-bottom: 0.25cm;
+        margin: .4cm 0 .2cm 0;
+        font-size: $pdf-subtitulo;
+        font-weight: $pdf-negrita;
     }
 
     p {
-        margin: 5px 0;
-        font-family: Arial, sans-serif;
-        font-size: .27cm;
+        margin: .15cm 0;
     }
 }
 
 hr {
-    margin-left: .75cm;
-    width: 90%;
+    margin: 0;
+    width: 100%;
 }
 
 .foot {
     display: block;
-    width: 100%;
-    margin: .5cm 1.5cm;
+    margin-top: .3cm;
+    font-size: $pdf-rotulo;
 
     p {
-        font-family: Arial, sans-serif;
-        font-size: .2cm;
+        margin: 0 0 .15cm 0;
     }
 }
 
 .logoHeader {
-    width: 70%;
+    width: 80%;
     display: block;
     margin: auto;
-}
-
-.texto-centrado {
-    text-align: center;
-    font-size: 14px;
-    align-items: center;
-    font-weight: bold;
-    text-decoration: underline;
 }

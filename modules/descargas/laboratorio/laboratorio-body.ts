@@ -56,7 +56,7 @@ export class FarmaciaBody extends HTMLComponent {
                     <div class="rTable">
                         {{#each areas}}
                         <div class="rTableRow">
-                            <div class="rTableCell1" style="text-decoration:underline;padding: 4px 0 2px 0; "><strong>{{area}}</strong></div>
+                            <div class="rTableCell1 titulo-area"><strong>{{area}}</strong></div>
                             <div class="rTableCell2"></div>
                             <div class="rTableCell2"></div>
                             <div class="rTableCell2"></div>
@@ -66,11 +66,11 @@ export class FarmaciaBody extends HTMLComponent {
                                     <div class="rTableRow">
                                         {{#if item.esTitulo}}
                                             <div class="rTableCell1">
-                                                <span style="text-decoration:underline;"><strong>{{item.nombre}}</strong></span>
+                                                <span class="subrayado"><strong>{{item.nombre}}</strong></span>
                                             </div>
-                                            <div class="rTableCell1" style="text-decoration:underline;">Resultado</div>
-                                            <div class="rTableCell1" style="text-decoration:underline;">VR</div>
-                                            <div class="rTableCell1 small" style="text-decoration:underline;">Método | Fecha</div>
+                                            <div class="rTableCell1 subrayado">Resultado</div>
+                                            <div class="rTableCell1 subrayado">VR</div>
+                                            <div class="rTableCell1 subrayado">Método | Fecha</div>
                                         {{else}}
                                             <div class="rTableCell1">
                                                 {{item.nombre}}
@@ -110,11 +110,11 @@ export class FarmaciaBody extends HTMLComponent {
                                     <div class="rTableRow">
                                         {{#if esTitulo}}
                                             <div class="rTableCell1">
-                                                &emsp;&emsp;<span style="text-decoration:underline;"><strong>{{nombre}}</strong></span>
+                                                &emsp;&emsp;<span class="subrayado"><strong>{{nombre}}</strong></span>
                                             </div>
-                                            <div class="rTableCell1" style="text-decoration:underline;">Resultado</div>
-                                            <div class="rTableCell1" style="text-decoration:underline;">VR</div>
-                                            <div class="rTableCell1 small" style="text-decoration:underline;">Método | Fecha</div>
+                                            <div class="rTableCell1 subrayado">Resultado</div>
+                                            <div class="rTableCell1 subrayado">VR</div>
+                                            <div class="rTableCell1 subrayado">Método | Fecha</div>
                                         {{else}}
                                             <div class="rTableCell1">
                                                 &emsp;&emsp;{{nombre}}
