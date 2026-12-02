@@ -41,7 +41,7 @@ export class DerivacionFirma extends HTMLComponent {
     }
 
     // Consulta a Mongo aislada para que scripts/pdf-harness pueda reemplazarla.
-    protected buscarProfesional(documento) {
+    protected async buscarProfesional(documento): Promise<any> {
         return Profesional.findOne({ documento });
     }
 

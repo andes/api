@@ -307,11 +307,11 @@ export class DerivacionBody extends HTMLComponent {
     }
 
     // Consultas a Mongo aisladas para que scripts/pdf-harness pueda reemplazarlas.
-    protected buscarDerivacion() {
+    protected async buscarDerivacion(): Promise<any> {
         return Derivaciones.findById(this._data.derivacionId);
     }
 
-    protected buscarOrganizacion() {
+    protected async buscarOrganizacion(): Promise<any> {
         return Organizacion.findById(this._data.organizacionId);
     }
 
