@@ -8,7 +8,6 @@ import { InformeRupFooter } from './informe-footer';
 import { elementosRUPAsSet, fulfillPrestacion } from '../../rup/controllers/elementos-rup.controller';
 import { findByPaciente } from '../../rup/internacion/camas.controller';
 import { findById } from '../../../core-v2/mpi/paciente/paciente.controller';
-import * as moment from 'moment';
 import { InformeEstadistica } from '../../rup/internacion/informe-estadistica.schema';
 import { obtenerHistorialInternacion } from '../../rup/internacion/internacion.controller';
 

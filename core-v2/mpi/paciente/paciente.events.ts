@@ -9,6 +9,7 @@ import { IPacienteDoc } from './paciente.interface';
 import { Paciente } from '../../../core-v2/mpi/paciente/paciente.schema';
 import { CamaEstados } from '../../../modules/rup/internacion/cama-estados.schema';
 import { Prestacion } from '../../../modules/rup/schemas/prestacion';
+import { InformeEstadistica } from '../../../modules/rup/internacion/informe-estadistica.schema';
 import { InternacionResumen } from '../../../modules/rup/internacion/resumen/internacion-resumen.schema';
 import { userScheduler } from '../../../config.private';
 import { updatePacientesInternados } from '../mpi.log';
@@ -271,8 +272,13 @@ async function checkAndUpdateInternacion(paciente) {
                 }
             }
             if (idPrestacion) {
-                // actualizamos la prestacion donde se encuentra el informe (Necesario para el listado de internación)
-                await Prestacion.findByIdAndUpdate(idInternacionEstadistica, { paciente: pac });
+            // actualizamos el informe estadístico y la prestación donde se encuentra el informe
+            // (el listado de internación de capa estadística usa InformeEstadistica;
+            //  las capas medica/enfermeria/estadistica-v2 siguen usando Prestacion)
+                await Promise.all([
+                    InformeEstadistica.findByIdAndUpdate(idInternacionEstadistica, { paciente: pac }),
+                    Prestacion.findByIdAndUpdate(idInternacionEstadistica, { paciente: pac })
+                ]);
             }
         }
     } catch (error) {

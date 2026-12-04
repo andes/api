@@ -496,16 +496,13 @@ export async function censoDiario({ organizacion, timestamp, unidadOrganizativa 
             const ultimoMov = camas[idCama][camas[idCama].length - 1];
 
 
-            const esDisponible =
-                ultimoMov.estado !== 'bloqueada' &&
-                ultimoMov.estado !== 'inactiva';
+            const esDisponible = ultimoMov.estado === 'disponible';
 
             const estaUnidadOrganizativa =
                 String(ultimoMov.unidadOrganizativa.conceptId) === unidadOrganizativa;
 
             if (esDisponible && estaUnidadOrganizativa && ultimoMov.esCensable) {
                 resultado.censo.disponibles++;
-            } else {
             }
         });
 

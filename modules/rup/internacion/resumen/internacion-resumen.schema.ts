@@ -32,6 +32,7 @@ export interface IInternacionResumen {
     };
     deletedAt?: Date;
     idPrestacion: ObjectId;
+    idInformeEstadistica?: ObjectId;
     ingreso: {
         elementoRUP?: ObjectId;
         registros?: [any];
@@ -70,6 +71,7 @@ export const InternacionResumenSchema = new Schema({
     deletedAt: { type: Date, required: false },
     deletedBy: { type: SchemaTypes.Mixed, required: false },
     idPrestacion: { type: SchemaTypes.ObjectId, ref: 'prestacion' },
+    idInformeEstadistica: { type: SchemaTypes.ObjectId, ref: 'internacionFormEstadistica', required: false },
     prioridad: new Schema({
         id: Number,
         label: String,

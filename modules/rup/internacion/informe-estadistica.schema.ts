@@ -4,7 +4,7 @@ import * as OrganizacionSchema from '../../../core/tm/schemas/nombre';
 import { AuditPlugin } from '@andes/mongoose-plugin-audit';
 import { ProfesionalSubSchema } from '../../../core/tm/schemas/profesional';
 import { ObraSocialSchema } from '../../obraSocial/schemas/obraSocial';
-import { PacienteSubSchema } from '../../../core-v2/mpi';
+import { PacienteSubSchema } from '../../../core-v2/mpi/paciente/paciente.schema';
 import { schema as procQuirurgicosSchema } from '../../../core/tm/schemas/procedimientoQuirurgico';
 import { schema as Cie10 } from '../../../core/term/schemas/cie10';
 import { schema as OcupacionSchema } from '../../../core/tm/schemas/ocupacion';
@@ -54,7 +54,7 @@ const InformeIngresoSchema = new Schema({
     },
     asociado: String,
     horaNacimiento: Date,
-    edadAlIngreso: Number,
+    edadAlIngreso: String,
     financiador: String
 
 });
