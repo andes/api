@@ -1,21 +1,19 @@
-@page {
-    size: portrait;
-}
-nav,
-footer,
-.btn {
-    display: none;
-}
+@import '../_base/tipografia';
+
+// Sin @page: con preferCSSPageSize una regla @page pisaría el tamaño y los márgenes que pasa la ruta.
+
+// Ancho útil del formulario y margen izquierdo (A4 vertical, 21cm). El header usa los mismos valores en cm:
+// en su template Chromium tiene un viewport más ancho que la hoja y un ancho en % se sale por la derecha.
+$ancho-formulario: 18.9cm;
+$margen-izquierdo: 1.05cm;
+
 body {
     padding: 0;
     margin: 0;
     -webkit-print-color-adjust: exact;
-    font-family: sans-serif;
-    font-size: 9px;
-}
-
-.content {
-    margin-top: 0 !important;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
 }
 
 .mx {
@@ -23,28 +21,30 @@ body {
     margin: 0 auto;
 }
 
-.casilla-dato {
-    position: relative;
-    top: -10px;
+.login-header {
+    width: $ancho-formulario;
+    height: 1.6cm;
+    margin-top: 0.5cm;
+    margin-left: $margen-izquierdo;
+
+    img {
+        height: auto;
+        vertical-align: middle;
+    }
+
+    .logo-gobierno {
+        width: 3.7cm;
+        margin-right: 0.3cm;
+    }
+
+    .logo-gobierno-salud {
+        width: 4cm;
+    }
 }
 
-.login-header {
-    width: 90%;
-    height: 60px;
-    margin-top: 20px;
-    margin-left: 30px;
-    .logo-gobierno {
-        width: 140px;
-        height: auto;
-        margin-right: 12px;
-    }
-    .logo-gobierno-salud {
-        width: 150px;
-        height: auto;
-        background-repeat: no-repeat;
-        background-size: 150px;
-        background-position: center left;
-    }
+.titulo {
+    font-size: $pdf-titulo-principal;
+    font-weight: $pdf-negrita;
 }
 
 .egt,
@@ -52,57 +52,60 @@ body {
 .egt td {
     border: 1px solid gray;
     border-collapse: collapse;
-    padding-top: 3px;
-    padding-bottom: 3px;
 }
 
 hr {
-    margin: 1px 0;
-}
-th {
-    font-size: 1rem;
+    margin: 0.05cm 0;
+    border: 0;
+    border-top: 1px solid gray;
 }
 
+// Los rótulos van arriba de la celda; las celdas altas quedan libres para completar a mano.
 td {
-    padding-left: 10px;
-    padding-top: 0;
-    padding-bottom: 0;
+    padding: 0.08cm 0.25cm;
+    vertical-align: top;
+}
+
+.titulo-seccion {
+    font-size: $pdf-subtitulo;
+    font-weight: $pdf-negrita;
+}
+
+.nota {
+    font-size: $pdf-rotulo;
 }
 
 .text-bottom {
     vertical-align: bottom;
 }
+
 .text-center {
     text-align: center;
 }
+
 .text-right {
     text-align: right;
 }
-.h90 {
-    height: 90px;
-}
-.h110 {
-    height: 110px;
-}
+
 .h50 {
-    height: 50px;
+    height: 1.6cm;
 }
+
 .h20 {
-    height: 20px;
+    height: 0.7cm;
 }
-.font14 {
-    font-size: 14px;
-}
+
+// Casilla para marcar a mano: cuadrado de borde fino en lugar del checkbox nativo agrandado con transform.
 input[type="checkbox"] {
-    transform: scale(1.5);
+    -webkit-appearance: none;
+    appearance: none;
+    width: 0.35cm;
+    height: 0.35cm;
+    margin: 0.05cm 0 0;
+    border: 1px solid #333;
+    vertical-align: middle;
 }
-.ml25 {
-    margin-left: 25px;
-    padding-left: 25px;
-}
-label {
-    margin-top: 5px;
-}
+
 .mt-35 {
-    margin-top: 35px;
+    margin-top: 0.9cm;
 }

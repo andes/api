@@ -4,48 +4,8 @@ import { loadImage } from '../model/informe.class';
 
 export class CertificadoEticaBody extends HTMLComponent {
     template = `
-    <style>
-        .tabla-sanciones {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-        .tabla-sanciones thead td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: center;
-            font-weight: bold;
-            background-color: #f0f0f0;
-        }
-        .tabla-sanciones tbody td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: center;
-        }
-        .tabla-posgrados {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-        .tabla-posgrados thead td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: center;
-            font-weight: bold;
-            background-color: #f0f0f0;
-        }
-        .tabla-posgrados tbody td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: center;
-        }
-    </style>
     <main>
-        <h3 align="center">
-            <b>Provincia del Neuquén</b>
-        </h3>
+        <h3 class="titulo">Provincia del Neuquén</h3>
         <section>
             <div class="row">
                 <div class="col">
@@ -53,32 +13,34 @@ export class CertificadoEticaBody extends HTMLComponent {
                         La Dirección de Fiscalización Sanitaria de la Subsecretaría de Salud de la Provincia de Neuquén, CERTIFICA que {{ profesional.apellido }},
                         {{ profesional.nombre }} - DNI {{ profesional.documento }} se encuentra inscripto/a en el Registro Único de Profesionales de la Salud de la Provincia de
                         Neuquén como {{ matricula.grado.titulo }} bajo la matrícula N° {{ matricula.grado.matriculaNumero }} desde {{ matricula.grado.fechaAlta }}.
-                    
                         {{#if tienePosgrados}}
                             Y como especialista en:
-                            <br/><br/>
-                            <table class="tabla-posgrados">
-                                <thead>
-                                    <tr>
-                                        <td class="w-50">Especialidad</td>
-                                        <td class="w-25">Mat N°</td>
-                                        <td class="w-25">Desde</td>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {{#each matricula.posgrados}}
-                                        <tr>
-                                            <td class="w-50">{{ titulo }}</td>
-                                            <td class="w-25">{{ matriculaNumero }}</td>
-                                            <td class="w-25">{{ fechaAlta }}</td>
-                                        </tr>
-                                    {{/each}}
-                                </tbody>
-                            </table>
                         {{/if}}
+                    </p>
+                    <!-- las tablas van fuera del <p>: adentro el navegador cierra el párrafo y deja uno vacío -->
+                    {{#if tienePosgrados}}
+                        <table class="tabla-datos">
+                            <thead>
+                                <tr>
+                                    <td class="w-50">Especialidad</td>
+                                    <td class="w-25">Mat N°</td>
+                                    <td class="w-25">Desde</td>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{#each matricula.posgrados}}
+                                    <tr>
+                                        <td class="w-50">{{ titulo }}</td>
+                                        <td class="w-25">{{ matriculaNumero }}</td>
+                                        <td class="w-25">{{ fechaAlta }}</td>
+                                    </tr>
+                                {{/each}}
+                            </tbody>
+                        </table>
+                    {{/if}}
                     {{#if tieneSanciones}}
-                        <p> <b>Según los registros de esta Dirección, el/la profesional registra las siguientes sanciones disciplinarias: </b></p>
-                        <table class="tabla-sanciones">
+                        <p><b>Según los registros de esta Dirección, el/la profesional registra las siguientes sanciones disciplinarias:</b></p>
+                        <table class="tabla-datos">
                             <thead>
                                 <tr>
                                     <td class="w-25">Tipo de sanción</td>
@@ -111,13 +73,10 @@ export class CertificadoEticaBody extends HTMLComponent {
                     </p>
                 </div>
             </div>
-            <div class="row">
-                <div class="col">
-                    <!-- <img class="firmas" src="data:image/png;base64,{{ firmaJefeRegistro }}"> -->
-                    <img class="firmas" src="data:image/png;base64,{{ firmaSupervisor }}">
-                    <img  class="sello" src="data:image/png;base64,{{ selloSubse }}">
-
-                </div>
+            <div class="row firmas-sello">
+                <!-- <img class="firmas" src="data:image/png;base64,{{ firmaJefeRegistro }}"> -->
+                <img class="firmas" src="data:image/png;base64,{{ firmaSupervisor }}">
+                <img class="sello" src="data:image/png;base64,{{ selloSubse }}">
             </div>
         </section>
     </main>

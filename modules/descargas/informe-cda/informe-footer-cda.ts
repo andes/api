@@ -4,8 +4,6 @@ import { HTMLComponent } from '../model/html-component.class';
 
 export class InformeCDAFooter extends HTMLComponent {
     template = `
-    <!-- Firmas -->
-        <span class="contenedor-firmas"></span>
         <hr>
         <span class="contenedor-zocalo">
             <img class="logo-pdp" src="data:image/png;base64,{{ logos.pdp }}">
@@ -29,10 +27,10 @@ export class InformeCDAFooter extends HTMLComponent {
                     {{ hora }}hs
                 </h6>
             </article>
-            <hr>
-            <span class="numeracion">
-                {{{ numeracionHTML }}}
-            </span>
+        </span>
+        <hr>
+        <span class="numeracion">
+            {{{ numeracionHTML }}}
         </span>
     `;
 
@@ -42,7 +40,7 @@ export class InformeCDAFooter extends HTMLComponent {
         this.data = {
             usuario: usuario || {},
             organizacion: {
-                nombre: organizacion?.nombre?.replace(' - ', '</br>') || '',
+                nombre: organizacion?.nombre?.replace(/ - /g, '<br>') || '',
                 direccion: this.getDireccion(organizacion)
             },
             hora: moment().format('DD/MM/YYYY HH:mm'),

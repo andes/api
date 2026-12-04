@@ -3,7 +3,7 @@ import { loadImage } from '../model/informe.class';
 
 export class RecetasHeader extends InformeRupHeader {
     template = `
-            <section class="contenedor-header-recetas" style="width:100%; height:1.32cm; overflow:hidden; border-bottom: solid 1px black;">
+            <section class="contenedor-header-recetas" style="width:100%; height:1.6cm; overflow:hidden; border-bottom: solid 1px black;">
                 <img src="data:image/png;base64,{{ logoHeader }}" style="width:100%; display:block; margin-top:-0.50cm;">
             </section>
             <section class="contenedor-data-origen">
@@ -11,7 +11,7 @@ export class RecetasHeader extends InformeRupHeader {
                 <span class="contenedor-principal-data">
                     <div class="contenedor-secundario">
                         <h6 class="volanta">Datos del paciente</h6>
-                        <h4>
+                        <h4 class="bolder">
                             {{ paciente.apellido }},
                                 {{#if paciente.alias}}
                                     {{paciente.alias}}
@@ -19,7 +19,7 @@ export class RecetasHeader extends InformeRupHeader {
                                      {{paciente.nombre}}
                                 {{/if}}
                         </h4>
-                        <h4>
+                        <h4 class="bolder">
                             {{ paciente.genero }} |
                             {{#if paciente.edad }}
                                 {{ paciente.edad }} años |
