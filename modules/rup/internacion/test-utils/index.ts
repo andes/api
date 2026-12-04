@@ -66,18 +66,16 @@ export function createInternacionInforme(organizacion, unidadOrganizativa, fecha
             fechaNacimiento: '1932-08-15T04:00:00.000Z'
         },
 
-        fechaIngreso,
-        fechaEgreso: fechaEgreso || null,
-
         informeIngreso: {
             fechaIngreso,
+            esCensable: true,
             origen: {
                 tipo: 'Emergencia',
                 organizacionOrigen: null,
                 otraOrganizacion: null
             },
             ocupacionHabitual: {
-                id: null,
+                codigo: null,
                 nombre: 'Jubilado, retirado'
             },
             situacionLaboral: {
@@ -109,7 +107,7 @@ export function createInternacionInforme(organizacion, unidadOrganizativa, fecha
                 tipo: null,
                 obraSocial: {
                     nombre: 'INSTITUTO NACIONAL DE SERVICIOS SOCIALES PARA JUBILADOS Y PENSIONADOS',
-                    codigoFinanciador: 500807
+                    codigoPuco: 500807
                 }
             }
         },
@@ -121,7 +119,8 @@ export function createInternacionInforme(organizacion, unidadOrganizativa, fecha
             causaExterna: {},
             diasDeEstada: 1,
             tipoEgreso: {
-                tipo: 'Alta médica',
+                id: 'Alta médica',
+                nombre: 'Alta médica',
                 OrganizacionDestino: null,
                 otraOrganizacion: null
             },

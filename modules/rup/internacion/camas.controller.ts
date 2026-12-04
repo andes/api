@@ -149,7 +149,7 @@ export async function listaEspera({ fecha, organizacion, ambito, capa }: { fecha
     const $match = {};
     if (fecha) {
         $match['informeIngreso.fechaIngreso'] = {
-            $lte: moment(fecha).toDate().toISOString()
+            $lte: moment(fecha).toDate()
         };
     } else {
         fecha = new Date();
@@ -230,7 +230,10 @@ export async function storeEstados(cama: Partial<ICama>, req: Request) {
 
     const [estadosSaved] = resultados.map(r => r.result);
 
-    return estadosSaved?.nModified > 0 && estadosSaved?.ok === 1;
+    const creado = !!estadosSaved?.upserted || (estadosSaved?.upsertedCount || 0) > 0;
+    const modificado = (estadosSaved?.nModified || 0) > 0;
+
+    return (creado || modificado) && estadosSaved?.ok === 1;
 }
 
 /**

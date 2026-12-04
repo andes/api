@@ -1,6 +1,5 @@
 import * as moment from 'moment';
 import { Types } from 'mongoose';
-import { Prestacion } from '../schemas/prestacion';
 import { storeEstados, findById, search, patchEstados, changeTime, listaEspera } from './camas.controller';
 import { Camas, INTERNACION_CAPAS } from './camas.schema';
 import { CamaEstados } from './cama-estados.schema';

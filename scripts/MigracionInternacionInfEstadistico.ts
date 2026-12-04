@@ -95,103 +95,12 @@ async function run(done) {
     }
 
     // Sin límite de rango: el operador decide el tamaño del lote.
-    // Para seguridad, se muestra una advertencia si supera 6 meses.
-    const diffDays = end.diff(start, 'days');
-    // if (diffDays > 180) {
-    //     console.warn(`⚠ ADVERTENCIA: El rango de fechas es de ${diffDays} días. Considere reducirlo para evitar sobrecarga.`);
-    // }
-
     console.log('\n========================================');
     console.log('  Migración Prestaciones de Internación');
     console.log('========================================');
     console.log(`Rango        : ${start.format('YYYY-MM-DD')} → ${end.format('YYYY-MM-DD')}`);
     console.log(`Organización : ${organizacionStr || '(todas)'}`);
     console.log('\n');
-
-    // ── Diagnóstico progresivo ──────────────────────────────────────────────
-    // Ejecuta conteos con cada filtro por separado para identificar cuál falla.
-    try {
-        console.log('── Diagnóstico de datos ──────────────────────────────────────');
-
-        const c1 = await Prestacion.countDocuments({ 'solicitud.ambitoOrigen': 'internacion' });
-        console.log(`[DIAG] ambitoOrigen=internacion                  : ${c1}`);
-
-        const c1b = await Prestacion.countDocuments({ inicio: 'internacion' });
-        console.log(`[DIAG] inicio=internacion                        : ${c1b}`);
-
-        const c2 = await Prestacion.countDocuments({ 'solicitud.tipoPrestacion.conceptId': '32485007' });
-        console.log(`[DIAG] tipoPrestacion.conceptId=32485007         : ${c2}`);
-
-        const c3 = await Prestacion.countDocuments({
-            'solicitud.ambitoOrigen': 'internacion',
-            'solicitud.tipoPrestacion.conceptId': '32485007'
-        });
-        console.log(`[DIAG] ambitoOrigen + conceptId                  : ${c3}`);
-
-        const c4 = await Prestacion.countDocuments({
-            'solicitud.ambitoOrigen': 'internacion',
-            'solicitud.tipoPrestacion.conceptId': '32485007',
-            'ejecucion.fecha': { $gte: start.toDate(), $lte: end.toDate() }
-        });
-        console.log(`[DIAG] + ejecucion.fecha en rango                : ${c4}`);
-
-        const c4b = await Prestacion.countDocuments({
-            'solicitud.ambitoOrigen': 'internacion',
-            'solicitud.tipoPrestacion.conceptId': '32485007',
-            'solicitud.fecha': { $gte: start.toDate(), $lte: end.toDate() }
-        });
-        console.log(`[DIAG] + solicitud.fecha en rango                : ${c4b}`);
-
-        const c4c = await Prestacion.countDocuments({
-            'solicitud.ambitoOrigen': 'internacion',
-            'solicitud.tipoPrestacion.conceptId': '32485007',
-            createdAt: { $gte: start.toDate(), $lte: end.toDate() }
-        });
-        console.log(`[DIAG] + createdAt en rango                      : ${c4c}`);
-
-        // Muestra un documento de internación de ejemplo (sin filtro de fecha)
-        const sample = await Prestacion.findOne({
-            'solicitud.ambitoOrigen': 'internacion',
-            'solicitud.tipoPrestacion.conceptId': '32485007'
-        }).select({
-            _id: 1,
-            inicio: 1,
-            'solicitud.ambitoOrigen': 1,
-            'solicitud.fecha': 1,
-            'solicitud.tipoPrestacion.conceptId': 1,
-            'ejecucion.fecha': 1,
-            'estadoActual.tipo': 1,
-            createdAt: 1
-        }).lean();
-
-        if (sample) {
-            console.log('\n[DIAG] Ejemplo de documento de internación:');
-            console.log(JSON.stringify(sample, null, 2));
-        } else {
-            console.log('\n[DIAG] No se encontró ningún documento con ambitoOrigen=internacion + conceptId=32485007');
-            // Buscar cualquier internacion sin restriccion de conceptId
-            const sampleAny = await Prestacion.findOne({
-                'solicitud.ambitoOrigen': 'internacion'
-            }).select({
-                _id: 1,
-                inicio: 1,
-                'solicitud.ambitoOrigen': 1,
-                'solicitud.fecha': 1,
-                'solicitud.tipoPrestacion.conceptId': 1,
-                'solicitud.tipoPrestacion.term': 1,
-                'ejecucion.fecha': 1,
-                'estadoActual.tipo': 1,
-                createdAt: 1
-            }).lean();
-            if (sampleAny) {
-                console.log('[DIAG] Ejemplo con solo ambitoOrigen=internacion (cualquier conceptId):');
-                console.log(JSON.stringify(sampleAny, null, 2));
-            }
-        }
-        console.log('─────────────────────────────────────────────────────────────\n');
-    } catch (diagErr) {
-        console.error('Error en diagnóstico:', diagErr.message);
-    }
 
     // ── Query principal ──────────────────────────────────────────────────────
     // Filtramos por ejecucion.fecha para no depender del campo anidado
@@ -214,10 +123,6 @@ async function run(done) {
         query['solicitud.organizacion.id'] = mongoose.Types.ObjectId(organizacionStr);
     }
 
-    console.log('Query MongoDB:');
-    console.log(JSON.stringify(query, null, 2));
-    console.log('\n');
-
     try {
         const totalEstimado = await Prestacion.countDocuments(query);
         console.log(`Total de prestaciones a procesar: ${totalEstimado}\n`);
@@ -227,9 +132,7 @@ async function run(done) {
         let totalCount = 0;
         let successCount = 0;
         let errorCount = 0;
-        const skipCount = 0;
         const processedIds: string[] = [];
-        const skippedIds: string[] = [];
         const errorIds: string[] = [];
 
         for await (const doc of cursor) {
@@ -404,7 +307,9 @@ async function run(done) {
                         };
                     };
 
-                    const mappedProcedimientos = (sourceEgreso.procedimientosQuirurgicos || []).map(
+                    const mappedProcedimientos = (Array.isArray(sourceEgreso.procedimientosQuirurgicos)
+                        ? sourceEgreso.procedimientosQuirurgicos
+                        : []).filter((pq: any) => !!pq).map(
                         (pq: any) => ({
                             fecha: pq.fecha ? new Date(pq.fecha) : undefined,
                             procedimiento: pq.procedimiento ? {
@@ -418,7 +323,10 @@ async function run(done) {
                     let mappedTipoEgreso = null;
                     if (sourceEgreso.tipoEgreso) {
                         if (typeof sourceEgreso.tipoEgreso === 'string') {
-                            mappedTipoEgreso = { nombre: sourceEgreso.tipoEgreso };
+                            mappedTipoEgreso = {
+                                id: sourceEgreso.tipoEgreso,
+                                nombre: sourceEgreso.tipoEgreso
+                            };
                         } else {
                             const destOrg = sourceEgreso.tipoEgreso.OrganizacionDestino
                                 || sourceEgreso.tipoEgreso.organizacionDestino;
@@ -452,9 +360,9 @@ async function run(done) {
                                 || sourceEgreso.diagnosticoPrincipal
                             ),
                             secundarios: (
-                                sourceEgreso.diagnosticos?.secundarios
-                                || sourceEgreso.otrosDiagnosticos
-                                || []
+                                Array.isArray(sourceEgreso.diagnosticos?.secundarios)
+                                    ? sourceEgreso.diagnosticos.secundarios
+                                    : (Array.isArray(sourceEgreso.otrosDiagnosticos) ? sourceEgreso.otrosDiagnosticos : [])
                             ).map(mapCie10).filter(Boolean),
                             otrasCircunstancias: mapCie10(
                                 sourceEgreso.diagnosticos?.otrasCircunstancias
@@ -473,41 +381,52 @@ async function run(done) {
                 // ── 3. Resolver Organización ──────────────────────────────────────
                 const organizacion = await resolveOrganizacion(prestacion);
 
+                // El documento sin paciente no puede migrarse (schema lo requiere)
+                if (!prestacion.paciente?.id && !prestacion.paciente?._id) {
+                    throw new Error('Prestacion sin paciente');
+                }
+
                 // ── 4. Movimientos y Unidad Organizativa ─────────────────────────
                 let movimientos: any[] = [];
                 const orgId = prestacion.solicitud?.organizacion?.id;
 
                 if (orgId) {
-                    try {
-                        movimientos = await CamasEstadosController.searchEstados(
-                            {
-                                desde: moment(informeIngreso.fechaIngreso).subtract(1, 'day').toDate(),
-                                hasta: new Date(),
-                                organizacion: orgId,
-                                capa: 'estadistica',
-                                ambito: 'internacion'
-                            },
-                            { internacion: prestacion._id }
-                        );
-                        movimientos.sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
-                    } catch (errMov) {
-                        console.error(
-                            `[WARN] No se pudieron obtener movimientos para ${prestacion._id}:`,
-                            errMov.message
-                        );
+                    // La internación puede estar en capa estadística o médica (estadística-v2)
+                    for (const capa of ['estadistica', 'medica']) {
+                        try {
+                            movimientos = await CamasEstadosController.searchEstados(
+                                {
+                                    desde: moment(informeIngreso.fechaIngreso).subtract(1, 'day').toDate(),
+                                    hasta: new Date(),
+                                    organizacion: orgId,
+                                    capa,
+                                    ambito: 'internacion'
+                                },
+                                { internacion: prestacion._id }
+                            );
+                            if (movimientos?.length) {
+                                break;
+                            }
+                        } catch (errMov) {
+                            console.error(
+                                `[WARN] No se pudieron obtener movimientos para ${prestacion._id} (capa ${capa}):`,
+                                errMov.message
+                            );
+                        }
                     }
+                    movimientos.sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
                 }
 
                 const lastMov = movimientos[movimientos.length - 1];
                 let unidadOrganizativa = prestacion.unidadOrganizativa;
 
                 if (!unidadOrganizativa?.conceptId) {
-                    unidadOrganizativa = lastMov?.unidadOrganizativa || {
-                        conceptId: '309983005',
-                        term: 'unidad de internación general',
-                        fsn: 'unidad de internación general (medio ambiente)',
-                        semanticTag: 'medio ambiente'
-                    };
+                    unidadOrganizativa = lastMov?.unidadOrganizativa
+                        || movimientos.find(mov => mov.unidadOrganizativa)?.unidadOrganizativa;
+                }
+
+                if (!unidadOrganizativa?.conceptId) {
+                    throw new Error(`Sin unidad organizativa para la internación ${prestacion._id}`);
                 }
 
                 const cambiosCamas = movimientos.map(mov => ({
@@ -552,8 +471,8 @@ async function run(done) {
                 };
 
                 // ── 7. Guardar en InformeEstadistica ──────────────────────────────
-                await InformeEstadistica.deleteOne({ _id: prestacion._id });
-
+                // La Prestacion original se conserva (mismo _id). El PDF prioriza
+                // InformeEstadistica cuando existe, por lo que no es necesario borrarla.
                 const nuevoInforme = new InformeEstadistica({
                     _id: prestacion._id,
                     organizacion,
@@ -568,7 +487,15 @@ async function run(done) {
                 });
 
                 Auth.audit(nuevoInforme, userScheduler as any);
-                await nuevoInforme.save({ validateBeforeSave: true });
+
+                // Upsert: guarda sin borrar antes (evita pérdida de datos si falla el save)
+                const datosInforme = nuevoInforme.toObject();
+                delete datosInforme._id;
+                await InformeEstadistica.updateOne(
+                    { _id: prestacion._id },
+                    { $set: datosInforme },
+                    { upsert: true, runValidators: true, setDefaultsOnInsert: true }
+                );
 
                 const pacNombre = [
                     prestacion.paciente?.apellido,
@@ -594,16 +521,11 @@ async function run(done) {
         console.log(`Total encontrados : ${totalEstimado}`);
         console.log(`Total procesados  : ${totalCount}`);
         console.log(`✓ Exitosos        : ${successCount}`);
-        console.log(`- Omitidos        : ${skipCount}`);
         console.log(`✗ Con error       : ${errorCount}`);
 
         if (processedIds.length) {
             console.log(`\nIDs migrados (${processedIds.length}):`);
             processedIds.forEach(id => console.log(`  ✓ ${id}`));
-        }
-        if (skippedIds.length) {
-            console.log(`\nIDs omitidos (${skippedIds.length}):`);
-            skippedIds.forEach(id => console.log(`  - ${id}`));
         }
         if (errorIds.length) {
             console.log(`\nIDs con error (${errorIds.length}):`);

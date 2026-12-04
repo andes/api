@@ -240,7 +240,7 @@ export class InformeRupBody extends HTMLComponent {
             ingreso: {
                 ...this.prestacion.informeEstadistico.ingreso,
                 fecha: this.prestacion.informeEstadistico.ingreso.fecha && moment(this.prestacion.informeEstadistico.ingreso.fecha).format('DD/MM/YYYY HH:mm'),
-                obraSocial: this.prestacion.informeEstadistico.ingreso.obraSocial || 'sin obra social'
+                obraSocial: this.prestacion.informeEstadistico.ingreso.obraSocial || { nombre: 'sin obra social' }
             },
             egreso: this.prestacion.informeEstadistico.egreso ? {
                 ...this.prestacion.informeEstadistico.egreso,
@@ -287,17 +287,18 @@ export class InformeRupBody extends HTMLComponent {
 
     getFechaEstado(tipo: 'validada' | 'ejecucion') {
         const validada = this.validada();
+        const getFecha = (estado: any) => estado?.fecha || estado?.createdAt;
         switch (tipo) {
             case 'validada':
                 if (validada) {
-                    return this.prestacion.estados[this.prestacion.estados.length - 1].createdAt;
+                    return getFecha(this.prestacion.estados[this.prestacion.estados.length - 1]);
                 }
                 return null;
             case 'ejecucion':
                 if (validada) {
-                    return this.prestacion.estados[this.prestacion.estados.length - 2].createdAt;
+                    return getFecha(this.prestacion.estados[this.prestacion.estados.length - 2]);
                 } else {
-                    return this.prestacion.estados[this.prestacion.estados.length - 1].createdAt;
+                    return getFecha(this.prestacion.estados[this.prestacion.estados.length - 1]);
                 }
         }
     }

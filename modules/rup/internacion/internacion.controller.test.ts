@@ -3,7 +3,6 @@ import { Types } from 'mongoose';
 import { getFakeRequest, setupUpMongo } from '@andes/unit-test';
 import * as moment from 'moment';
 import { Auth } from '../../../auth/auth.class';
-import { Prestacion } from '../schemas/prestacion';
 import { CamaEstados } from './cama-estados.schema';
 import { findById, patchEstados, storeEstados } from './camas.controller';
 import { Camas } from './camas.schema';
@@ -87,7 +86,12 @@ async function storeInternacion({ paciente = paciente1, organizacionOverride, un
             tipo: 'internacion',
             organizacionOrigen: organizacionLocal
         },
-        profesional: paciente,
+        profesional: {
+            id: paciente?.id || paciente?._id,
+            nombre: paciente?.nombre,
+            apellido: paciente?.apellido,
+            documento: paciente?.documento
+        },
         motivo: 'Ingreso por test'
     };
     const nuevoInforme: any = new InformeEstadistica({
@@ -103,21 +107,9 @@ async function storeInternacion({ paciente = paciente1, organizacionOverride, un
         estadoActual: { tipo: 'ejecucion' }
     });
 
-    if (process.env.NODE_ENV !== 'test') {
-        await nuevoInforme.save();
-    }
-
-    try {
-        Auth.audit(nuevoInforme, REQMock);
-    } catch (e) {
-    }
-
-    try {
-        const saved = await nuevoInforme.save();
-        return saved;
-    } catch (err) {
-        throw err;
-    }
+    Auth.audit(nuevoInforme, REQMock);
+    const saved = await nuevoInforme.save();
+    return saved;
 }
 
 

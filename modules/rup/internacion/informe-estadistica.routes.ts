@@ -4,6 +4,7 @@ import { InformeEstadistica } from './informe-estadistica.schema';
 import { EventCore } from '@andes/event-bus';
 import { Request, Response } from 'express';
 import { asyncHandler } from '@andes/api-tool'; // Asegúrate de que esta importación sea correcta
+import { internacionCamaEstadosLog as logger } from './internacion.log';
 
 class InformeEstadisticaResource extends ResourceBase {
     Model = InformeEstadistica;
@@ -15,6 +16,18 @@ class InformeEstadisticaResource extends ResourceBase {
         paciente: {
             field: 'paciente.id',
             fn: MongoQuery.equalMatch
+        },
+        idPaciente: {
+            field: 'paciente.id',
+            fn: MongoQuery.equalMatch
+        },
+        fechaIngresoDesde: {
+            field: 'informeIngreso.fechaIngreso',
+            fn: (value: string) => MongoQuery.matchDate(`>=${value}`)
+        },
+        fechaIngresoHasta: {
+            field: 'informeIngreso.fechaIngreso',
+            fn: (value: string) => MongoQuery.matchDate(`<=${value}`)
         },
         estadoHistorico: {
             field: 'estados.tipo',
@@ -116,6 +129,7 @@ export const updateInformeEspecial = async (req: Request, res: Response) => {
 
         return res.json(resultado);
     } catch (error) {
+        await logger.error('informe-estadistica/operacion', { id: req.params.id }, error, req);
         throw error;
     }
 };
