@@ -115,22 +115,113 @@ hr {
 /* HEADER */
 /* ========================= */
 
+.contenedor-logos {
+    display: block;
+    width: 100%;
+    margin: 0 0 .15cm;
+    padding: 0;
+    line-height: 1;
+
+    .contenedor-logo-efector {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        text-align: left;
+        line-height: .3cm;
+
+        .logo-efector {
+            display: block;
+            max-width: 7cm;
+            max-height: 1cm;
+            width: auto;
+            height: auto;
+        }
+
+        .no-logo-efector {
+            font-size: .20cm;
+        }
+    }
+
+    .contenedor-logos-secundarios {
+        display: block;
+        width: 100%;
+        margin: 0;
+        text-align: center;
+
+        .logo-andes {
+            display: block;
+            width: 100%;
+            margin-top: -10px;
+            height: auto;
+        }
+    }
+}
+
+#pageHeader {
+    display: block;
+    width: 100%;
+    margin: 0;
+}
+
 .header-table {
-    border: 1px solid #000;
+    border-top: 1px solid #ccc;
+    border-bottom: 1px solid #ccc;
+    border-left: none;
+    border-right: none;
     margin-top: 4px;
     margin-bottom: 10px;
     size: 0.3cm;
 }
 
 .header-table .rTableRow:not(:last-child) {
-    border-bottom: 1px solid #000;
+    border-bottom: 1px solid #ccc;
 }
 
 .header-table .rTableCell1,
 .header-table .rTableCell2 {
-    padding: 5px 6px;
-    font-size: .3cm;
+    padding: 6px 4px;
+    font-size: .20cm;
     text-align: left !important;
+}
+
+.header-section-title {
+    display: block;
+    margin-bottom: 3px;
+    color: #888888;
+    font-size: .22cm;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.header-patient-name {
+    display: block;
+    margin-bottom: 2px;
+    font-size: .36cm;
+    font-weight: 900;
+    color: #000;
+    text-transform: uppercase;
+}
+
+.header-patient-info {
+    display: block;
+    font-size: .24cm;
+    color: #222;
+}
+
+.protocolo-table {
+    border-collapse: separate;
+    border-spacing: 5px 0;
+    margin-left: -5px;
+    margin-bottom: 4px;
+}
+
+.protocolo-details-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
 }
 
 .header-table {
