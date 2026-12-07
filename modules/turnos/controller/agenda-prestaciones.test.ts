@@ -128,6 +128,22 @@ describe('populatePrestaciones', () => {
         expect(agenda.bloques[0].turnos[0].prestacion._id.toString()).toBe(idViva.toString());
     });
 
+    it('no adjunta prestación si el turno solo tiene prestación anulada', async () => {
+        await insertarPrestacion(new Types.ObjectId(), ids.turnoAsignado, 'anulada', new Date('2026-11-01T12:00:00Z'));
+
+        const [agenda] = await populatePrestaciones([crearAgenda(ids)]);
+
+        expect(agenda.bloques[0].turnos[0].prestacion).toBeUndefined();
+    });
+
+    it('no adjunta prestación si el turno solo tiene prestación modificada', async () => {
+        await insertarPrestacion(new Types.ObjectId(), ids.turnoAsignado, 'modificada', new Date('2026-11-01T12:00:00Z'));
+
+        const [agenda] = await populatePrestaciones([crearAgenda(ids)]);
+
+        expect(agenda.bloques[0].turnos[0].prestacion).toBeUndefined();
+    });
+
     it('si la consulta falla, devuelve las agendas sin prestación', async () => {
         const spy = jest.spyOn(Prestacion, 'find').mockImplementation(() => {
             throw new Error('boom');

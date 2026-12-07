@@ -58,7 +58,10 @@ export async function populatePrestaciones(agendas: any[]): Promise<any[]> {
     const porTurno = new Map<string, any>();
     try {
         const prestaciones = await Prestacion.find(
-            { 'solicitud.turno': { $in: ids } },
+            {
+                'solicitud.turno': { $in: ids },
+                'estadoActual.tipo': { $nin: ['anulada', 'modificada'] },
+            },
             PRESTACION_BASICA_PROJECTION
         ).lean();
         prestaciones.forEach((prestacion: any) => {
