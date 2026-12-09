@@ -201,7 +201,7 @@ test('Censo diario - Paciente desde 0hs hasta 24hs', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 1,
         diasEstada: 0,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -268,7 +268,7 @@ test('Censo diario - Paciente desde 0hs tiene alta ', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 0,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -359,7 +359,7 @@ test('Censo diario - Paciente desde 0hs tiene pase A', async () => {
         existenciaALas24: 0,
         ingresosYEgresos: 0,
         pacientesDia: 0,
-        disponibles: 0,
+        disponibles: 1,
         diasEstada: 1
     });
 
@@ -376,7 +376,7 @@ test('Censo diario - Paciente desde 0hs tiene pase A', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 1,
         diasEstada: 0,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -644,7 +644,7 @@ test('Censo diario - Paciente ingresa y tiene paseA y luego paseDe y se queda', 
         ingresosYEgresos: 0,
         pacientesDia: 1,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -689,7 +689,7 @@ test('Censo diario - Paciente ingresa y tiene paseA y luego paseDe y tiene alta'
         ingresosYEgresos: 1,
         pacientesDia: 1,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -737,7 +737,7 @@ test('Censo diario - Paciente ingresa y tiene paseA y luego paseDe y tiene defun
         ingresosYEgresos: 1,
         pacientesDia: 1,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -776,7 +776,7 @@ test('Censo diario - Paciente tiene paseDe y se queda', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 1,
         diasEstada: 0,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -814,7 +814,7 @@ test('Censo diario - Paciente tiene paseDe y tiene alta', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 0,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -857,7 +857,7 @@ test('Censo diario - Paciente tiene paseDe y tiene defuncion', async () => {
         ingresosYEgresos: 0,
         pacientesDia: 0,
         diasEstada: 1,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -943,7 +943,7 @@ test('Censo diario - Prestación con periodos censables incluyentes', async () =
         ingresosYEgresos: 0,
         pacientesDia: 1,
         diasEstada: 0,
-        disponibles: 0
+        disponibles: 1
     });
 });
 
@@ -977,7 +977,7 @@ test('Censo diario - Prestación con periodos censables excluyentes', async () =
         ingresosYEgresos: 0,
         pacientesDia: 0,
         diasEstada: 0,
-        disponibles: 0
+        disponibles: 1
     });
 });
 function estadoDisponible(unidadOrganizativaEstado, cantidad, unidad) {

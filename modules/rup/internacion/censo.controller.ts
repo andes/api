@@ -150,9 +150,7 @@ async function realizarConteo(internaciones, unidadOrganizativa, timestampStart,
     let defunciones = 0;
     let pasesA = 0;
     let ingresosYEgresos = 0;
-    let disponibles = 0;
     let diasEstada = 0;
-    const arrayCamas = [];
     const tablaPacientes = {};
     const idInternaciones = Object.keys(internaciones);
     const dataInternaciones = {};
@@ -252,13 +250,8 @@ async function realizarConteo(internaciones, unidadOrganizativa, timestampStart,
         const ultimoMovimiento = allMovimientos[allMovimientos.length - 1];
         const datosInternacion = (prestacion || estadistico) as any;
         const ultimoMovimientoUO = dataInternaciones[idInter]['ultimoMovimientoUO'];
-        const indiceCama = arrayCamas.findIndex(x => x.toString() === ultimoMovimiento.idCama.toString());
-        const esCensable = estadistico?.informeIngreso?.esCensable ?? datosInternacion?.esCensable;
         if (!datosInternacion) {
             return;
-        } else if (esCensable && indiceCama === -1) {
-            arrayCamas.push(ultimoMovimiento.idCama);
-            disponibles++;
         }
         const esPaseA = dataInternaciones[idInter]['esPaseA'];
         const informesInternacion = dataInternaciones[idInter]['informesInternacion'];
@@ -444,7 +437,7 @@ async function realizarConteo(internaciones, unidadOrganizativa, timestampStart,
             existenciaALas24,
             ingresosYEgresos,
             pacientesDia: existenciaALas24 + ingresosYEgresos,
-            disponibles,
+            disponibles: 0,
             diasEstada
         }
     };
@@ -496,7 +489,7 @@ export async function censoDiario({ organizacion, timestamp, unidadOrganizativa 
             const ultimoMov = camas[idCama][camas[idCama].length - 1];
 
 
-            const esDisponible = ultimoMov.estado === 'disponible';
+            const esDisponible = (ultimoMov.estado !== 'bloqueada' && ultimoMov.estado !== 'inactiva');
 
             const estaUnidadOrganizativa =
                 String(ultimoMov.unidadOrganizativa.conceptId) === unidadOrganizativa;
