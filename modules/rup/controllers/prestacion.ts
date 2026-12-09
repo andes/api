@@ -257,8 +257,18 @@ function parsearDiasLimite(value): number | null {
     return Number.isFinite(dias) && dias >= 0 ? dias : null;
 }
 
+function obtenerUltimaValidacion(prestacion) {
+    const estados = prestacion?.estados || [];
+    for (let i = estados.length - 1; i >= 0; i--) {
+        if (estados[i]?.tipo === 'validada') {
+            return estados[i];
+        }
+    }
+    return null;
+}
+
 export async function estaFueraDePlazoRomperValidacion(prestacion): Promise<boolean> {
-    const estadoValidada = prestacion?.estados?.find(estado => estado.tipo === 'validada');
+    const estadoValidada = obtenerUltimaValidacion(prestacion);
     if (!estadoValidada?.createdAt) {
         return false;
     }
