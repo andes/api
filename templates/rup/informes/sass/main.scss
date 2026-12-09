@@ -90,9 +90,15 @@ body {
     display: inline-block;
     position: relative;
     line-height: 0.35cm;
+    margin-bottom: 0.25cm;
 
     &:last-child {
         margin-right: 0;
+    }
+
+    h6 {
+        margin: 0.05cm 0;
+        min-width: 1.25cm;
     }
 }
 

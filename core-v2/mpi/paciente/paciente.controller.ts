@@ -18,6 +18,7 @@ import { IPaciente, IPacienteDoc } from './paciente.interface';
 import { PacienteCtr } from './paciente.routes';
 import { Paciente, replaceChars } from './paciente.schema';
 import { Prestacion } from '../../../modules/rup/schemas/prestacion';
+import { InformeEstadistica } from '../../../modules/rup/internacion/informe-estadistica.schema';
 import { EventCore } from '@andes/event-bus/index';
 
 /**
@@ -550,6 +551,33 @@ export async function getLocalidad(paciente) {
 
 export async function verificaInternacionActual(idPaciente) {
     const fechaDesde = moment().subtract(2, 'years').toDate();
+
+    // Capa estadística: el informe vive en InformeEstadistica
+    const informe: any = await InformeEstadistica.findOne(
+        {
+            'paciente.id': new Types.ObjectId(idPaciente),
+            'informeIngreso.fechaIngreso': { $gte: fechaDesde }
+        },
+        {
+            organizacion: 1,
+            informeIngreso: 1,
+            informeEgreso: 1
+        }
+    )
+        .sort({ 'informeIngreso.fechaIngreso': -1 })
+        .limit(1);
+
+    if (informe) {
+        const estado = informe.informeEgreso?.tipoEgreso?.id === 'Defunción'
+            ? 'Paciente fallecido'
+            : (informe.informeEgreso ? 'Egresado' : 'En Curso');
+        return {
+            organizacion: informe.organizacion?.nombre,
+            estado
+        };
+    }
+
+    // Capas medica/enfermeria/estadistica-v2: mantienen Prestacion
     const query = {
         'paciente.id': new Types.ObjectId(idPaciente),
         'ejecucion.registros.valor': { $exists: true, $ne: null },
