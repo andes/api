@@ -1131,9 +1131,15 @@ export async function generarPrecargaReceta(prestacion, registros: any[] = [], r
     // Un registro de prescripción se identifica por su contenido y no por un listado fijo de conceptIds.
     // Tanto la receta de medicamentos como la de insumos guardan las prescripciones en `valor`, y el
     // tipo de cada prescripción se resuelve después con `getDatosPrescripcion`.
+    const esRegistroRenovacion = (r: any) =>
+        r.concepto?.conceptId === '103742009' ||
+        Boolean(r.valor?.esRenovacion) ||
+        (Array.isArray(r.valor?.medicamentos) && r.valor.medicamentos.some((m: any) => Boolean(m?.idRecetaARenovar || m?.esRenovacion)));
+
     const registrosReceta = registros.filter(r =>
-        (Array.isArray(r.valor?.medicamentos) && r.valor.medicamentos.length > 0) ||
-        (Array.isArray(r.valor?.insumos) && r.valor.insumos.length > 0)
+        !esRegistroRenovacion(r) &&
+        ((Array.isArray(r.valor?.medicamentos) && r.valor.medicamentos.length > 0) ||
+            (Array.isArray(r.valor?.insumos) && r.valor.insumos.length > 0))
     );
     await Promise.all(registrosReceta.map(async (registro) => {
         let recetaAuxiliar: any;
@@ -1253,7 +1259,7 @@ async function validarRenovacion(recetaOriginal: any) {
     }
 }
 
-async function aplicarRenovacion(recetaOriginal: any, profesionalData: any, organizacion: any, ahora: Date, req: any, nuevoIdRegistro: string) {
+async function aplicarRenovacion(recetaOriginal: any, profesionalData: any, organizacion: any, ahora: Date, req: any, nuevoIdRegistro: string, idPrestacion?: string, obraSocial?: any) {
     const medicamento = recetaOriginal.medicamento;
     const esProlongado = medicamento?.tratamientoProlongado && medicamento?.tiempoTratamiento?.id != null;
     const ordenTratamiento = medicamento?.ordenTratamiento || 0;
@@ -1265,6 +1271,12 @@ async function aplicarRenovacion(recetaOriginal: any, profesionalData: any, orga
     const recetaNueva: any = new Receta(recetaObj);
     recetaNueva.idReceta = undefined;
     recetaNueva.idRegistro = nuevoIdRegistro;
+    if (idPrestacion) {
+        recetaNueva.idPrestacion = idPrestacion;
+    }
+    if (obraSocial !== undefined && recetaNueva.paciente) {
+        recetaNueva.paciente.obraSocial = (obraSocial && obraSocial.nombre !== 'Sin obra social') ? obraSocial : null;
+    }
 
     recetaNueva.profesional = profesionalData as any;
     recetaNueva.organizacion = {
@@ -1319,7 +1331,7 @@ async function aplicarRenovacion(recetaOriginal: any, profesionalData: any, orga
     recetaNueva.idRecetaOriginal = recetaOriginal.idRecetaOriginal || recetaOriginal._id.toString();
     recetaNueva.numeroRenovacion = numRenovacion;
 
-    if (req.user) {
+    if (req?.user) {
         Auth.audit(recetaNueva as any, req);
     } else {
         recetaNueva.audit(req);
@@ -1329,86 +1341,87 @@ async function aplicarRenovacion(recetaOriginal: any, profesionalData: any, orga
     return recetaNueva;
 }
 
+export async function ejecutarRenovacion(
+    recetasIds: string[],
+    profesionalId: string,
+    organizacion: { id: string; nombre: string },
+    auditPayload: any,
+    idPrestacion?: string,
+    obraSocial?: any
+) {
+    if (!recetasIds || !Array.isArray(recetasIds) || recetasIds.length === 0) {
+        throw new ParamsIncorrect('Se requiere al menos un ID de receta en recetasIds');
+    }
+    if (!profesionalId) {
+        throw new ParamsIncorrect('Se requiere el objeto profesional con id');
+    }
+    if (!organizacion || !organizacion.id) {
+        throw new ParamsIncorrect('Se requiere el objeto organizacion con id');
+    }
+
+    const idsInvalidos = recetasIds.filter(id => !Types.ObjectId.isValid(id));
+    if (idsInvalidos.length > 0) {
+        throw new ParamsIncorrect(`IDs de receta inválidos: ${idsInvalidos.join(', ')}`);
+    }
+
+    const recetasOriginales: any[] = await Receta.find({
+        _id: { $in: recetasIds.map(id => Types.ObjectId(id)) }
+    });
+
+    if (recetasOriginales.length !== recetasIds.length) {
+        const encontrados = recetasOriginales.map(r => r._id.toString());
+        const faltantes = recetasIds.filter(id => !encontrados.includes(id));
+        throw new RecetaNotFound(`Recetas no encontradas: ${faltantes.join(', ')}`);
+    }
+
+    const recetasExpandidas: any[] = await fetchRecetasExpandidas(recetasOriginales);
+
+    const profAndes: any = await Profesional.findById(profesionalId);
+    if (!profAndes) {
+        throw new ParamsIncorrect('Profesional no encontrado en la base de datos');
+    }
+    const { profesionGrado, matriculaGrado, especialidades } = await getProfesionActualizada(profAndes);
+    const profesionalData = {
+        _id: profAndes._id,
+        id: profAndes._id,
+        nombre: profAndes.nombre,
+        apellido: profAndes.apellido,
+        documento: profAndes.documento,
+        profesion: profesionGrado,
+        especialidad: especialidades,
+        matricula: matriculaGrado
+    };
+
+    for (const recetaOriginal of recetasExpandidas) {
+        await validarRenovacion(recetaOriginal);
+    }
+
+    const nuevasRecetas = [];
+    const ahora = new Date();
+    const nuevosIdRegistro = new Map<string, string>();
+    for (const recetaOriginal of recetasExpandidas) {
+        const keyRegistro = recetaOriginal.idRegistro || recetaOriginal._id.toString();
+        if (!nuevosIdRegistro.has(keyRegistro)) {
+            nuevosIdRegistro.set(keyRegistro, new Types.ObjectId().toString());
+        }
+        const nuevoIdRegistro = nuevosIdRegistro.get(keyRegistro);
+        const recetaRenovada = await aplicarRenovacion(recetaOriginal, profesionalData, organizacion, ahora, auditPayload, nuevoIdRegistro, idPrestacion, obraSocial);
+        nuevasRecetas.push(recetaRenovada);
+    }
+
+    return nuevasRecetas;
+}
+
 /**
      * Renueva un conjunto de recetas finalizadas o vencidas.
      * Se clonan los datos originales sobreescribiendo autor y efector con los valores del body.
      * Las nuevas recetas quedan en estado vigente/pendiente con dispensa sin-dispensa.
      */
 export async function renovarRecetas(req) {
-    const { recetasIds, profesional: profBody, organizacion } = req.body;
+    const { recetasIds, profesional: profBody, organizacion, obraSocial } = req.body;
 
     try {
-        // Validar parámetros básicos
-        if (!recetasIds || !Array.isArray(recetasIds) || recetasIds.length === 0) {
-            throw new ParamsIncorrect('Se requiere al menos un ID de receta en recetasIds');
-        }
-        if (!profBody || !profBody.id) {
-            throw new ParamsIncorrect('Se requiere el objeto profesional con id');
-        }
-        if (!organizacion || !organizacion.id) {
-            throw new ParamsIncorrect('Se requiere el objeto organizacion con id');
-        }
-
-        // Validar que todos los IDs sean ObjectId válidos
-        const idsInvalidos = recetasIds.filter(id => !Types.ObjectId.isValid(id));
-        if (idsInvalidos.length > 0) {
-            throw new ParamsIncorrect(`IDs de receta inválidos: ${idsInvalidos.join(', ')}`);
-        }
-
-        // Buscar recetas originales inicialmente por IDs enviados
-        const recetasOriginales: any[] = await Receta.find({
-            _id: { $in: recetasIds.map(id => Types.ObjectId(id)) }
-        });
-
-        if (recetasOriginales.length !== recetasIds.length) {
-            const encontrados = recetasOriginales.map(r => r._id.toString());
-            const faltantes = recetasIds.filter(id => !encontrados.includes(id));
-            throw new RecetaNotFound(`Recetas no encontradas: ${faltantes.join(', ')}`);
-        }
-
-        // Expandir y agrupar automáticamente todas las recetas asociadas al mismo tratamiento prolongado
-        const recetasExpandidas: any[] = await fetchRecetasExpandidas(recetasOriginales);
-
-        // Obtener el profesional desde DB para tener matrícula y datos actualizados
-        const profAndes: any = await Profesional.findById(profBody.id);
-        if (!profAndes) {
-            throw new ParamsIncorrect('Profesional no encontrado en la base de datos');
-        }
-        const { profesionGrado, matriculaGrado, especialidades } = await getProfesionActualizada(profAndes);
-        const profesionalData = {
-            _id: profAndes._id,
-            id: profAndes._id,
-            nombre: profAndes.nombre,
-            apellido: profAndes.apellido,
-            documento: profAndes.documento,
-            profesion: profesionGrado,
-            especialidad: especialidades,
-            matricula: matriculaGrado
-        };
-
-        // Validar primero todas las recetas antes de aplicar cambios
-        for (const recetaOriginal of recetasExpandidas) {
-            await validarRenovacion(recetaOriginal);
-        }
-
-        // Aplicar renovación y guardar
-        const nuevasRecetas = [];
-        const ahora = new Date();
-        // Generamos un nuevo idRegistro por cada idRegistro original para separar el nuevo ciclo
-        // del anterior, manteniendo agrupados los meses de un mismo tratamiento prolongado
-        const nuevosIdRegistro = new Map<string, string>();
-        for (const recetaOriginal of recetasExpandidas) {
-            const keyRegistro = recetaOriginal.idRegistro || recetaOriginal._id.toString();
-            if (!nuevosIdRegistro.has(keyRegistro)) {
-                nuevosIdRegistro.set(keyRegistro, new Types.ObjectId().toString());
-            }
-            const nuevoIdRegistro = nuevosIdRegistro.get(keyRegistro);
-            const recetaRenovada = await aplicarRenovacion(recetaOriginal, profesionalData, organizacion, ahora, req, nuevoIdRegistro);
-            nuevasRecetas.push(recetaRenovada);
-        }
-
-        return nuevasRecetas;
-
+        return await ejecutarRenovacion(recetasIds, profBody?.id, organizacion, req, undefined, obraSocial);
     } catch (err) {
         createLog.error('renovarRecetas', { recetasIds, profBody, organizacion }, err, req);
         return err;

@@ -56,15 +56,15 @@ export class RecetaMedicaComponent extends HTMLComponent {
                 <tr>
                     <td>
                         {{#unless esMagistral}}
-                        {{generico.term}}
+                        {{#if generico.term}}{{generico.term}}{{else}}{{concepto.term}}{{/if}}
                         {{/unless}}
                         {{#if esMagistral}}
-                        {{magistral.nombre}}
-                        <br><b>(Preparación Magistral)</b>
+                        {{#if esMagistralManual}}{{formulacionMagistral}}{{else}}{{magistral.nombre}}{{/if}}
+                        <br><b>(Preparación Magistral{{#if esMagistralManual}} - Ingreso Manual{{/if}})</b>
                         {{/if}}
                     </td>
                     <td>
-                    {{ cantEnvases}} envase(s) de {{ cantidad }} {{presentacion.term }}(s)  
+                    {{#if esMagistralManual}}-{{else}}{{ cantEnvases}} envase(s) de {{ cantidad }} {{#if presentacion.term}}{{presentacion.term}}{{else}}{{presentacion}}{{/if}}(s){{/if}}  
                     </td>
                     <td>
                     {{#if dosisDiaria.dosis}}
@@ -86,7 +86,7 @@ export class RecetaMedicaComponent extends HTMLComponent {
                       {{/if}}
                      </td>
                     <td>
-                    {{ diagnostico.term }}
+                    {{#if diagnostico.term}}{{ diagnostico.term }}{{else}}{{ diagnostico.descripcion }}{{/if}}
                     </td>
                     <td>
                     {{#if obraSocial}}

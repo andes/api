@@ -845,7 +845,7 @@ async function validarRenovacionInsumo(recetaOriginal: any) {
     }
 }
 
-async function aplicarRenovacionInsumo(recetaOriginal: any, profesionalData: any, organizacion: any, ahora: Date, req: any, nuevoIdRegistro: string) {
+async function aplicarRenovacionInsumo(recetaOriginal: any, profesionalData: any, organizacion: any, ahora: Date, req: any, nuevoIdRegistro: string, tieneObraSocial: boolean, obraSocial: any) {
     const insumo = recetaOriginal.insumo;
     const esProlongado = insumo?.tratamientoProlongado && insumo?.tiempoTratamiento?.id != null;
     const ordenTratamiento = insumo?.ordenTratamiento || 0;
@@ -856,6 +856,10 @@ async function aplicarRenovacionInsumo(recetaOriginal: any, profesionalData: any
     const recetaNueva: any = new RecetaInsumo(recetaObj);
     recetaNueva.idReceta = undefined;
     recetaNueva.idRegistro = nuevoIdRegistro;
+
+    if (tieneObraSocial && recetaNueva.paciente) {
+        recetaNueva.paciente.obraSocial = (obraSocial && obraSocial.nombre !== 'Sin obra social') ? obraSocial : null;
+    }
 
     recetaNueva.profesional = profesionalData as any;
     recetaNueva.organizacion = {
@@ -912,7 +916,8 @@ async function aplicarRenovacionInsumo(recetaOriginal: any, profesionalData: any
 }
 
 export async function renovarRecetasInsumos(req) {
-    const { recetasIds, profesional: profBody, organizacion } = req.body;
+    const { recetasIds, profesional: profBody, organizacion, obraSocial } = req.body;
+    const tieneObraSocial = Object.prototype.hasOwnProperty.call(req.body, 'obraSocial');
 
     try {
         if (!recetasIds || !Array.isArray(recetasIds) || recetasIds.length === 0) {
@@ -971,7 +976,7 @@ export async function renovarRecetasInsumos(req) {
                 nuevosIdRegistro.set(keyRegistro, new Types.ObjectId().toString());
             }
             const nuevoIdRegistro = nuevosIdRegistro.get(keyRegistro);
-            const recetaRenovada = await aplicarRenovacionInsumo(recetaOriginal, profesionalData, organizacion, ahora, req, nuevoIdRegistro);
+            const recetaRenovada = await aplicarRenovacionInsumo(recetaOriginal, profesionalData, organizacion, ahora, req, nuevoIdRegistro, tieneObraSocial, obraSocial);
             nuevasRecetas.push(recetaRenovada);
         }
 

@@ -1,5 +1,5 @@
 import { EventCore } from '@andes/event-bus';
-import { getProfesionActualizada, crearReceta } from '../../recetas/recetasController';
+import { getProfesionActualizada, crearReceta, ejecutarRenovacion } from '../../recetas/recetasController';
 import * as moment from 'moment';
 import { rupEventsLog as logger } from './rup.events.log';
 import { Profesional } from '../../../core/tm/schemas/profesional';
@@ -45,6 +45,33 @@ EventCore.on('prestacion:receta:create', async ({ prestacion, registro }) => {
             id: prestacion.ejecucion.organizacion.id,
             nombre: prestacion.ejecucion.organizacion.nombre
         };
+
+        const esRenovacion =
+            registro.concepto?.conceptId === '103742009' ||
+            Boolean(registro.valor?.esRenovacion) ||
+            (Array.isArray(registro.valor?.medicamentos) &&
+                registro.valor.medicamentos.some((m: any) => Boolean(m?.idRecetaARenovar || m?.esRenovacion)));
+
+        if (esRenovacion) {
+            const recetasIds = (registro.valor?.medicamentos || [])
+                .map((m: any) => m.idRecetaARenovar || m.idReceta || m._id || m.id)
+                .filter(Boolean)
+                .map((id: any) => String(id));
+
+            if (recetasIds.length > 0) {
+                const tieneObraSocial = registro.valor && Object.prototype.hasOwnProperty.call(registro.valor, 'obraSocial');
+                const obraSocialRenovacion = tieneObraSocial ? registro.valor.obraSocial : undefined;
+                await ejecutarRenovacion(
+                    recetasIds,
+                    profPrestacion.id,
+                    organizacion,
+                    prestacion.createdBy,
+                    prestacion.id,
+                    obraSocialRenovacion
+                );
+            }
+            return;
+        }
 
         const pacienteCUIL = prestacion.paciente.cuil || generarCUIL(prestacion.paciente.documento, prestacion.paciente.sexo);
 
