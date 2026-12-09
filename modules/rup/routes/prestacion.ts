@@ -20,6 +20,7 @@ import { registrosProfundidad } from '../controllers/rup';
 import { buscarYCrearSolicitudes, getDetalleSolicitud } from '../controllers/solicitudes.controller';
 import { IPrestacionDoc } from '../prestaciones.interface';
 import { Prestacion } from '../schemas/prestacion';
+import { ambitoOrigenValido, filtroAmbitoOrigen } from '../ambito-origen';
 import { Auth } from './../../../auth/auth.class';
 import { parseDate } from './../../../shared/parse';
 import { Agenda } from '../../turnos/schemas/agenda';
@@ -541,7 +542,7 @@ router.get('/prestaciones', async (req: any, res, next) => {
         query.where('solicitud.organizacion.id').equals(req.query.organizacion);
     }
     if (req.query.ambitoOrigen) {
-        query.where('solicitud.ambitoOrigen').equals(req.query.ambitoOrigen);
+        query.and([filtroAmbitoOrigen(req.query.ambitoOrigen as string, String(req.query.incluirConTurno) === 'true')]);
     }
 
     if (req.query.efectorRestringido) {
@@ -605,6 +606,9 @@ router.get('/prestaciones', async (req: any, res, next) => {
 router.post('/prestaciones', async (req, res, next) => {
     try {
         const dto = parseDate(JSON.stringify(req.body));
+        if (dto.solicitud?.ambitoOrigen !== undefined && !ambitoOrigenValido(dto.solicitud.ambitoOrigen)) {
+            return next('Ámbito de origen inválido');
+        }
 
         if (dto.inicio === 'top') {
             updateRegistroHistorialSolicitud(dto.solicitud, { op: 'creacion' });
@@ -652,6 +656,18 @@ router.patch('/prestaciones/:id', (req: Request, res, next) => {
                 }
                 break;
             case 'estadoPush':
+                if (req.body.ambitoOrigen !== undefined) {
+                    if (data.estadoActual.tipo === 'validada') {
+                        return next('Prestación validada, no se puede modificar.');
+                    }
+                    if (data.trackId) {
+                        return next('No se puede modificar el ámbito de una prestación asociada a un evento.');
+                    }
+                    if (!ambitoOrigenValido(req.body.ambitoOrigen)) {
+                        return next('Ámbito de origen inválido');
+                    }
+                    data.solicitud.ambitoOrigen = req.body.ambitoOrigen;
+                }
                 if (req.body.estado) {
                     // SI LA SOLICITUD FUE ANULADA NO SE PUEDE REALIZAR OTRA OPERACION
                     if (data.estadoActual.tipo === 'anulada') {

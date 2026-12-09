@@ -25,7 +25,8 @@ class ConceptoTurneableResource extends ResourceBase {
             }
         },
         ids: MongoQuery.inArray.withField('_id'),
-        teleConsulta: MongoQuery.equalMatch
+        teleConsulta: MongoQuery.equalMatch,
+        permiteElegirAmbito: MongoQuery.equalMatch
     };
     middlewares = [Auth.authenticate()];
     routesAuthorization = {
