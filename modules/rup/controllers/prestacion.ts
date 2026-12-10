@@ -249,6 +249,8 @@ export async function vencimientoPrestacion(done) {
     }
 }
 
+const DIAS_MINIMOS_ROMPER_VALIDACION = 30;
+
 function parsearDiasLimite(value): number | null {
     if (value === null || value === undefined || value === '') {
         return null;
@@ -257,13 +259,18 @@ function parsearDiasLimite(value): number | null {
     return Number.isFinite(dias) && dias >= 0 ? dias : null;
 }
 
-function obtenerPrimeraValidacion(prestacion) {
-    return (prestacion?.estados || []).find(estado => estado?.tipo === 'validada') || null;
+function obtenerValidaciones(prestacion) {
+    const validaciones = (prestacion?.estados || []).filter(estado => estado?.tipo === 'validada');
+    return {
+        primera: validaciones[0] || null,
+        ultima: validaciones[validaciones.length - 1] || null,
+        cantidad: validaciones.length
+    };
 }
 
 export async function estaFueraDePlazoRomperValidacion(prestacion): Promise<boolean> {
-    const estadoValidada = obtenerPrimeraValidacion(prestacion);
-    if (!estadoValidada?.createdAt) {
+    const { primera, ultima, cantidad } = obtenerValidaciones(prestacion);
+    if (!primera?.createdAt || !ultima?.createdAt) {
         return false;
     }
 
@@ -275,12 +282,20 @@ export async function estaFueraDePlazoRomperValidacion(prestacion): Promise<bool
     if (limiteDias === null) {
         const constante: any = await Constantes.findOne({ source: 'prestacion:validacion' });
         const limiteConstante = parsearDiasLimite(constante?.key) ?? parsearDiasLimite(constante?.nombre);
-        limiteDias = limiteConstante ?? 30;
+        limiteDias = limiteConstante ?? DIAS_MINIMOS_ROMPER_VALIDACION;
     }
 
     if (limiteDias === 0) {
         return true;
     }
 
-    return moment().diff(moment(estadoValidada.createdAt), 'days') > limiteDias;
+    let vencimiento = moment(primera.createdAt).add(limiteDias, 'days');
+    if (cantidad > 1) {
+        const vencimientoMinimo = moment(ultima.createdAt).add(DIAS_MINIMOS_ROMPER_VALIDACION, 'days');
+        if (vencimientoMinimo.isAfter(vencimiento)) {
+            vencimiento = vencimientoMinimo;
+        }
+    }
+
+    return moment().diff(vencimiento, 'days') > 0;
 }

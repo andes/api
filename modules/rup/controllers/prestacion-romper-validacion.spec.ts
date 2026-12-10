@@ -93,22 +93,67 @@ describe('RUP-557 - estaFueraDePlazoRomperValidacion', () => {
         expect(await estaFueraDePlazoRomperValidacion(prestacionValidadaHace(0))).toBe(true);
     });
 
-    it('usa la primera validacion aunque exista una revalidacion reciente', async () => {
-        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 30 });
+    it('mantiene el vencimiento original si al revalidar quedan mas de 30 dias', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 180 });
         const prestacion = prestacionConEstados([
-            estado('validada', 60),
+            estado('validada', 100),
+            estado('ejecucion', 50),
+            estado('validada', 40)
+        ]);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
+    });
+
+    it('renueva a 30 dias desde la ultima validacion si al original le quedan 30 dias o menos', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 180 });
+        const prestacion = prestacionConEstados([
+            estado('validada', 200),
             estado('ejecucion', 50),
             estado('validada', 5)
+        ]);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
+    });
+
+    it('marca vencida si el original y el minimo desde la ultima validacion ya vencieron', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 180 });
+        const prestacion = prestacionConEstados([
+            estado('validada', 200),
+            estado('ejecucion', 50),
+            estado('validada', 40)
         ]);
         expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(true);
     });
 
-    it('no marca vencida si la primera validacion esta dentro del plazo', async () => {
+    it('con limite de 30 dias tambien renueva a 30 dias desde la ultima validacion', async () => {
         tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 30 });
         const prestacion = prestacionConEstados([
-            estado('validada', 5),
-            estado('ejecucion', 3),
-            estado('validada', 1)
+            estado('validada', 40),
+            estado('ejecucion', 20),
+            estado('validada', 5)
+        ]);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
+    });
+
+    it('con limite de 30 dias marca vencida si pasaron mas de 30 dias desde la ultima validacion', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 30 });
+        const prestacion = prestacionConEstados([
+            estado('validada', 60),
+            estado('ejecucion', 50),
+            estado('validada', 40)
+        ]);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(true);
+    });
+
+    it('respeta un limite menor a 30 dias en la primera validacion', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 15 });
+        expect(await estaFueraDePlazoRomperValidacion(prestacionValidadaHace(20))).toBe(true);
+    });
+
+    it('renueva a 30 dias desde la ultima validacion aunque el limite sea menor a 30', async () => {
+        tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 15 });
+        const prestacion = prestacionConEstados([
+            estado('validada', 20),
+            estado('ejecucion', 10),
+            estado('validada', 5)
         ]);
         expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
     });
