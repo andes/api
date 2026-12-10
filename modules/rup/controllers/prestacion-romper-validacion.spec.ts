@@ -93,23 +93,23 @@ describe('RUP-557 - estaFueraDePlazoRomperValidacion', () => {
         expect(await estaFueraDePlazoRomperValidacion(prestacionValidadaHace(0))).toBe(true);
     });
 
-    it('usa la ultima validacion y no la primera', async () => {
+    it('usa la primera validacion aunque exista una revalidacion reciente', async () => {
         tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 30 });
         const prestacion = prestacionConEstados([
             estado('validada', 60),
             estado('ejecucion', 50),
             estado('validada', 5)
         ]);
-        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(true);
     });
 
-    it('marca vencida si la ultima validacion supera el limite', async () => {
+    it('no marca vencida si la primera validacion esta dentro del plazo', async () => {
         tipoPrestacionMock.findOne.mockResolvedValue({ tiempoLimiteRomperValidacion: 30 });
         const prestacion = prestacionConEstados([
-            estado('validada', 60),
-            estado('ejecucion', 50),
-            estado('validada', 40)
+            estado('validada', 5),
+            estado('ejecucion', 3),
+            estado('validada', 1)
         ]);
-        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(true);
+        expect(await estaFueraDePlazoRomperValidacion(prestacion)).toBe(false);
     });
 });

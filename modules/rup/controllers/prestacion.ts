@@ -257,18 +257,12 @@ function parsearDiasLimite(value): number | null {
     return Number.isFinite(dias) && dias >= 0 ? dias : null;
 }
 
-function obtenerUltimaValidacion(prestacion) {
-    const estados = prestacion?.estados || [];
-    for (let i = estados.length - 1; i >= 0; i--) {
-        if (estados[i]?.tipo === 'validada') {
-            return estados[i];
-        }
-    }
-    return null;
+function obtenerPrimeraValidacion(prestacion) {
+    return (prestacion?.estados || []).find(estado => estado?.tipo === 'validada') || null;
 }
 
 export async function estaFueraDePlazoRomperValidacion(prestacion): Promise<boolean> {
-    const estadoValidada = obtenerUltimaValidacion(prestacion);
+    const estadoValidada = obtenerPrimeraValidacion(prestacion);
     if (!estadoValidada?.createdAt) {
         return false;
     }
