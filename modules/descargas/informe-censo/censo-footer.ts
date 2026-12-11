@@ -46,7 +46,7 @@ export class CensoFooter extends HTMLComponent {
             usuario,
             fechaActual: moment().format('DD [de] MMMM [de] YYYY'),
             organizacion: {
-                nombre: organizacion.nombre.replace(' - ', '</br>'),
+                nombre: organizacion.nombre.replace(/ - /g, '<br>'),
             },
             logos: {
                 logoPDP: loadImage('templates/rup/informes/img/logo-pdp.png')

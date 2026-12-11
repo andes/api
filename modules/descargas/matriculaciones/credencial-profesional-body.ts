@@ -12,17 +12,17 @@ export class CredencialProfesionalBody extends HTMLComponent {
                     <td colspan="2"><img class="logo-credencial" src="data:image/png;base64,{{ logo }}"></td>
                 </tr>
                 <tr>
-                    <td>
+                    <td class="celda-qr">
                         <img class="img-qr" src="{{qrdecod}}">
                     </td>
                     <td class="datos_profesional">
                         <span class="titulo-profesional">{{formacion}} N°{{matricula}}</span><br>
-                        <span>{{ apellido }} {{ nombre }}</span><br>
+                        <span class="nombre-profesional">{{ apellido }} {{ nombre }}</span><br>
                         <span class="sexo-profesional">{{sexo}} <span class="texto-dni">DNI:</span> {{documento}}</span><br>
                         <span class="titulo-profesion">{{nacionalidad}} <span class="texto-vencimiento">F.NACIMIENTO:</span> {{fechaNacimiento}}</span><br>
                     </td>
                 </tr>
-                <tr #each >
+                <tr>
                     <td colspan="2">
                         <span class="titulo-entidad">{{entidadFormadora }}</span><br>
                         <span><span class="text-bold">EGRESO:</span> {{egreso}}  </span><br>

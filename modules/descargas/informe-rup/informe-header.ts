@@ -12,7 +12,6 @@ export class InformeRupHeader extends HTMLComponent {
                         <img class="logo-efector" src="data:image/png;base64,{{ logos.organizacion }}">
                     {{else}}
                         <b class="no-logo-efector">
-                            <br>
                             {{{ organizacion.nombre }}}
                         </b>
                     {{/if}}
@@ -195,11 +194,11 @@ export class InformeRupHeader extends HTMLComponent {
                 numeroAfiliado: prestacion.paciente.obraSocial?.numeroAfiliado || undefined
             },
             organizacion: {
-                nombre: organizacion ? organizacion.nombre.replace('-', '</br>') : '',
+                nombre: organizacion ? organizacion.nombre.replace(/ - /g, '<br>') : '',
                 direccion: organizacion ? organizacion.direccion.valor + ', ' + organizacion.direccion.ubicacion.localidad.nombre : ''
             },
             origen: {
-                efectorOrigen: solicitudOrigen.organizacionOrigen.nombre ? solicitudOrigen.organizacionOrigen.nombre.replace('-', '</br>') : '',
+                efectorOrigen: solicitudOrigen.organizacionOrigen.nombre ? solicitudOrigen.organizacionOrigen.nombre.replace(/ - /g, '<br>') : '',
                 profesionalOrigenNombre: solicitudOrigen.profesionalOrigen.nombre,
                 profesionalOrigenApellido: solicitudOrigen.profesionalOrigen.apellido,
                 fechaSolicitud: moment(fechaSolicitud).format('DD/MM/YYYY HH:mm')

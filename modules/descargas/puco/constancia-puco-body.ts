@@ -3,19 +3,18 @@ import { HTMLComponent } from '../model/html-component.class';
 
 export class ConstanciaPucoBody extends HTMLComponent {
     template = `
-        <main>
-        <h6 align="center">
+    <main>
+        <h1 class="titulo" align="center">
             <u>CONSTATACIÓN PADRÓN
                 {{ padron }}</u>
-        </h6>
+        </h1>
         <section class="bordered-section">
             <div class="row">
                 <div class="col">
-                    <span>DATOS DE AFILIACIÓN</span>
+                    <span class="nombre-seccion">DATOS DE AFILIACIÓN</span>
                 </div>
             </div>
-            <br>
-            <div class="row">
+            <div class="row separado">
                 <div class="col">
                     <span>NOMBRE Y APELLIDO:
                         {{ nombre }}</span>
@@ -37,13 +36,10 @@ export class ConstanciaPucoBody extends HTMLComponent {
                     <span>PARENTESCO: TITULAR</span>
                 </div>
             </div>
-            <br>
-            <div class="row">
+            <div class="row separado">
                 <div class="col">
-                    <label>
-                        <FONT SIZE=2>OBRA SOCIAL:
-                            {{ financiador }}
-                        </FONT>
+                    <label class="obra-social">OBRA SOCIAL:
+                        {{ financiador }}
                     </label>
                 </div>
             </div>
@@ -52,18 +48,20 @@ export class ConstanciaPucoBody extends HTMLComponent {
                     <label>FECHA DE ALTA: xx/xx/xxxx</label>
                 </div>
             </div>
+            {{#if claveBeneficiario}}
             <div class="row">
                 <div class="col">
                     <label>
                         {{ claveBeneficiario }}</label>
                 </div>
             </div>
+            {{/if}}
         </section>
-        <br><br>
         <div class="row">
             <div class="col leyenda">
+                <!-- triple llave: textFooter es un texto fijo armado en el constructor y trae <br/> -->
                 <p>
-                    {{ textFooter }}
+                    {{{ textFooter }}}
                 </p>
                 <p>Fecha de verificación:
                     {{ fechaActual }}

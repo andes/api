@@ -1,0 +1,21 @@
+// Escala tipográfica única de los informes PDF (acordada el 2026-12-02).
+// Todo font-size de un informe sale de estas variables: nada de px, rem, em, `smaller` ni estilos inline.
+// scripts/pdf-harness/metrics.py --scale 7,8,9,10,12,24 marca cualquier tamaño que no sea uno de estos.
+//
+// Uso: @import '../../_base/tipografia'; (la ruta es relativa al .scss que la importa)
+
+// Misma familia que fija InformePDF en header/footer (PDF_FONT_FAMILY). La imagen solo trae Liberation y FreeFont,
+// que tienen dos pesos: 400 y 700. Cualquier otro peso (100, lighter, 900, bolder) se ve igual a uno de esos.
+$pdf-fuente: 'Liberation Sans', Arial, Helvetica, sans-serif;
+$pdf-normal: 400;
+$pdf-negrita: 700;
+
+$pdf-rotulo: 7pt;             // rótulos de datos, footer, notas al pie, leyendas
+$pdf-texto: 8pt;              // texto corrido, valores, celdas de tabla
+$pdf-subtitulo: 9pt;          // nombre de concepto o sección, nombre del paciente
+$pdf-titulo: 10pt;            // títulos de bloque, nombre del efector
+$pdf-titulo-principal: 12pt;  // título del informe o del tipo de prestación
+$pdf-marca-agua: 24pt;        // solo la marca de agua
+
+$pdf-interlineado: 1.3;
+$pdf-gris: #555;              // rótulos secundarios

@@ -54,7 +54,7 @@ export class CensoMensualHeader extends HTMLComponent {
             fechaCensoDesde: moment(fechaDesde).format('DD/MM/YYYY'),
             fechaCensoHasta: moment(fechaHasta).format('DD/MM/YYYY'),
             organizacion: {
-                nombre: organizacion.nombre.replace(' - ', '</br>'),
+                nombre: organizacion.nombre.replace(/ - /g, '<br>'),
             },
             logos: {
                 logoEfector: this.getLogoOrganizacion(organizacion),

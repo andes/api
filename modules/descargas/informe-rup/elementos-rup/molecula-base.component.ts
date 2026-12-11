@@ -4,14 +4,12 @@ import { registroToHTML } from '../utils/registro-to-html';
 
 export class MoleculaBaseComponent extends HTMLComponent {
     template = `
-        {{#if showTitle}}
-            <div class="nivel-1">
-                <p>
-                    {{ registro.concepto.term }}:
-                </p>
-            </div>
-        {{/if}}
-        <div class="molecula-base{{#if showTitle}} subregistro{{/if}}">
+        <div class="nivel-1{{#unless showTitle}} titulo-anidado{{/unless}}">
+            <p>
+                {{ registro.concepto.term }}:
+            </p>
+        </div>
+        <div class="molecula-base subregistro">
             {{#each registros}}
                 {{{this}}}
             {{/each}}
