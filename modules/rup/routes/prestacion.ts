@@ -7,6 +7,7 @@ import { Types } from 'mongoose';
 import { AppCache } from '../../../connections';
 import { PacienteCtr } from '../../../core-v2/mpi/paciente/paciente.routes';
 import { SnomedCtr } from '../../../core/term/controller/snomed.controller';
+import { tipoPrestacion as tipoPrestacionModel } from '../../../core/tm/schemas/tipoPrestacion';
 import { getObraSocial } from '../../../modules/obraSocial/controller/obraSocial';
 import { removeDiacritics } from '../../../utils/utils';
 import { getVisualizadorURL } from '../../pacs';
@@ -15,7 +16,7 @@ import { getTurnoById } from '../../turnos/controller/turnosController';
 import { elementosRUPAsSet } from '../controllers/elementos-rup.controller';
 import { dashboardSolicitudes } from '../controllers/estadisticas';
 import * as frecuentescrl from '../controllers/frecuentesProfesional';
-import { hudsPaciente, saveEnHistorial, updateRegistroHistorialSolicitud } from '../controllers/prestacion';
+import { estaFueraDePlazoRomperValidacion, hudsPaciente, saveEnHistorial, updateRegistroHistorialSolicitud } from '../controllers/prestacion';
 import { registrosProfundidad } from '../controllers/rup';
 import { buscarYCrearSolicitudes, getDetalleSolicitud } from '../controllers/solicitudes.controller';
 import { IPrestacionDoc } from '../prestaciones.interface';
@@ -27,6 +28,54 @@ import { Agenda } from '../../turnos/schemas/agenda';
 import { generarPrecargaReceta } from '../../recetas/recetasController';
 
 const router = express.Router();
+
+/**
+ * Indica si corresponde aplicar el filtro de la HUDS parcial por tipo de prestación
+ * sobre las solicitudes del paciente.
+ */
+function aplicarFiltroHudsSolicitudes(req: any): boolean {
+    if (Auth.check(req, 'huds:visualizacionHuds')) {
+        return false;
+    }
+    const parcial = Auth.check(req, 'huds:visualizacionParcialHuds:*') || Auth.check(req, 'huds:visualizacionParcialHuds:solicitudes');
+    if (!parcial) {
+        return false;
+    }
+    const hudsTipoPrestaciones = Auth.getPermissions(req, 'huds:visualizacionParcialHuds:tipoPrestacion:?');
+    return !!hudsTipoPrestaciones?.length && hudsTipoPrestaciones[0] !== '*';
+}
+
+async function obtenerConceptosPermitidosHuds(req: any): Promise<Set<string> | null> {
+    if (!aplicarFiltroHudsSolicitudes(req)) {
+        return null;
+    }
+    const ids = Auth.getPermissions(req, 'huds:visualizacionParcialHuds:tipoPrestacion:?')
+        .filter(id => Types.ObjectId.isValid(id))
+        .map(id => Types.ObjectId(id));
+    const prestaciones = await tipoPrestacionModel.find({ _id: { $in: ids } }, { conceptId: 1 }).lean();
+    return new Set(prestaciones.map(prestacion => prestacion.conceptId).filter(Boolean));
+}
+
+function filtrarRegistrosSolicitudHuds(registros: any[], conceptosPermitidos: Set<string>): void {
+    if (!Array.isArray(registros)) {
+        return;
+    }
+    for (let i = registros.length - 1; i >= 0; i--) {
+        const registro = registros[i];
+        if (registro.esSolicitud) {
+            const conceptId = registro.valor?.solicitudPrestacion?.prestacionSolicitada?.conceptId;
+            if (!conceptosPermitidos.has(conceptId)) {
+                registros.splice(i, 1);
+                continue;
+            }
+        }
+        filtrarRegistrosSolicitudHuds(registro.registros, conceptosPermitidos);
+    }
+}
+
+function filtrarSolicitudesHuds(prestacion: any, conceptosPermitidos: Set<string>): void {
+    filtrarRegistrosSolicitudHuds(prestacion.ejecucion?.registros, conceptosPermitidos);
+}
 
 /** *
  *  Buscar un determinado concepto snomed ya sea en una prestación especifica o en la huds completa de un paciente
@@ -215,7 +264,12 @@ router.get('/prestaciones/solicitudes', async (req: any, res, next) => {
 
         if (req.query.origen === 'top') {
             match.$and.push({ inicio: 'top' });
-            match.$and.push({ 'solicitud.prestacionOrigen': { $exists: false } });
+            // Si se consulta la HUDS de un paciente puntual (idPaciente) no se excluyen
+            // las solicitudes derivadas (con prestacionOrigen), ya que también son parte
+            // de su historia. En la bandeja de entrada del TOP (sin idPaciente) sí se excluyen.
+            if (!req.query.idPaciente) {
+                match.$and.push({ 'solicitud.prestacionOrigen': { $exists: false } });
+            }
         }
 
         if (req.query.tieneTurno !== undefined) {
@@ -298,6 +352,14 @@ router.get('/prestaciones/solicitudes', async (req: any, res, next) => {
                     { 'solicitud.tipoPrestacion.id': { $in: tipoPrestaciones.map(e => Types.ObjectId(e)) } },
                     { 'solicitud.tipoPrestacionOrigen.id': { $in: tipoPrestaciones.map(e => Types.ObjectId(e)) } }]
             });
+        }
+
+        // HUDS parcial: filtra solicitudes del paciente según el permiso de tipo de prestación de solicitudes
+        let conceptosPermitidosHuds: Set<string> = null;
+        if (req.query.idPaciente && aplicarFiltroHudsSolicitudes(req)) {
+            const hudsTipoPrestaciones = Auth.getPermissions(req, 'huds:visualizacionParcialHuds:tipoPrestacion:?');
+            match.$and.push({ 'solicitud.tipoPrestacion.id': { $in: hudsTipoPrestaciones.map(e => Types.ObjectId(e)) } });
+            conceptosPermitidosHuds = await obtenerConceptosPermitidosHuds(req);
         }
 
         if (req.query.estados) {
@@ -417,7 +479,102 @@ router.get('/prestaciones/solicitudes', async (req: any, res, next) => {
         if (req.query.limit) {
             pipeline.push({ $limit: parseInt(req.query.limit, 10) });
         }
-        res.json(await Prestacion.aggregate(pipeline).option({ hint: indice }).allowDiskUse(true));
+        const resultados = await Prestacion.aggregate(pipeline).option({ hint: indice }).allowDiskUse(true);
+        if (conceptosPermitidosHuds) {
+            resultados.forEach(prestacion => filtrarSolicitudesHuds(prestacion, conceptosPermitidosHuds));
+        }
+        res.json(resultados);
+    } catch (err) {
+        return next(err);
+    }
+});
+
+router.get('/prestaciones/sin-validar', async (req: any, res, next) => {
+    try {
+        const usuarioId = req.user?.usuario?.id;
+        const organizacionId = Auth.getOrganization(req);
+
+        if (!usuarioId || !organizacionId) {
+            return res.status(403).json({ message: 'Usuario u organización no asociados' });
+        }
+
+        const skipParam = Number.parseInt(req.query.skip, 10);
+        const limitParam = Number.parseInt(req.query.limit, 10);
+        const skip = Number.isNaN(skipParam) ? 0 : Math.max(skipParam, 0);
+        const limit = Number.isNaN(limitParam) || limitParam <= 0 ? 15 : Math.min(limitParam, 100);
+
+        const filtro = {
+            'estadoActual.tipo': 'ejecucion',
+            'estadoActual.createdBy.id': usuarioId,
+            'solicitud.ambitoOrigen': 'ambulatorio',
+            'solicitud.organizacion.id': Types.ObjectId(organizacionId)
+        };
+
+        // Todo sale del token de logueo, no de params, asi que el usuario no puede pedir las de otro profesional.
+        const prestaciones = await Prestacion.find(filtro)
+            .select('paciente solicitud.tipoPrestacion solicitud.turno solicitud.profesional ejecucion.fecha estadoActual.tipo')
+            .sort({ 'ejecucion.fecha': -1, _id: -1 })
+            .skip(skip)
+            .limit(limit + 1);
+
+        // hasMore le indica a la app si debe seguir scrolleando o cortar. Luego items lo que hace es descontar un elemento si llegara a sobrar
+        // Ej: Vienen 16 documentos, hasMore = true, items = primeros 15, el 16 solo lo usa para saber si hay mas.
+        const hasMore = prestaciones.length > limit;
+        const items = hasMore ? prestaciones.slice(0, limit) : prestaciones;
+
+        // Calcula si hay mas y arma la pagina real.
+        const turnoIds = items
+            .filter(prestacion => prestacion.solicitud?.turno)
+            .map(prestacion => prestacion.solicitud.turno);
+
+        const turnosPorId = new Map<string, any>();
+
+        // Junta los ids del turno de la pagina. Solo de items, no del documento extra.
+        if (turnoIds.length) {
+            const agendas = await Agenda.find({
+                $or: [
+                    { 'bloques.turnos._id': { $in: turnoIds } },
+                    { 'sobreturnos._id': { $in: turnoIds } }
+                ]
+            })
+                .select('bloques.turnos._id bloques.turnos.asistencia sobreturnos._id sobreturnos.asistencia')
+                .lean();
+
+            for (const agenda of agendas) {
+                for (const bloque of agenda.bloques || []) {
+                    for (const turno of bloque.turnos || []) {
+                        turnosPorId.set(String(turno._id), {
+                            encontrado: true,
+                            id: String(turno._id),
+                            idAgenda: String(agenda._id),
+                            tipoTurno: 'turno',
+                            asistencia: turno.asistencia || null
+                        });
+                    }
+                }
+                for (const sobreturno of agenda.sobreturnos || []) {
+                    // Con una sola consulta busca todas las agendas que contienen esos turnos, tanto en los bloques normales como en los sobreturnos.
+                    turnosPorId.set(String(sobreturno._id), {
+                        encontrado: true,
+                        id: String(sobreturno._id),
+                        idAgenda: String(agenda._id),
+                        tipoTurno: 'sobreturno',
+                        asistencia: sobreturno.asistencia || null
+                    });
+                }
+            }
+        }
+
+        // Armamos un mapa idTurno -> info para resolver cada prestacion en O(1), sin volver a consultar. Lo mismo para sobreturnos, con tipoTurno: 'sobreturno'
+        const data = items.map((prestacion: IPrestacionDoc) => {
+            const turnoId = prestacion.solicitud?.turno ? String(prestacion.solicitud.turno) : null;
+            return {
+                ...prestacion.toJSON(),
+                turnoInfo: turnoId ? (turnosPorId.get(turnoId) || { encontrado: false, id: turnoId }) : null
+            };
+        });
+
+        return res.json({ items: data, hasMore });
     } catch (err) {
         return next(err);
     }
@@ -538,6 +695,14 @@ router.get('/prestaciones', async (req: any, res, next) => {
         query.where({ 'solicitud.tipoPrestacion.conceptId': compare });
     }
 
+    // HUDS parcial: filtra las prestaciones del paciente según el permiso de tipo de prestación de solicitudes
+    let conceptosPermitidosHuds: Set<string> = null;
+    if (req.query.hudsToken && aplicarFiltroHudsSolicitudes(req)) {
+        const hudsTipoPrestaciones = Auth.getPermissions(req, 'huds:visualizacionParcialHuds:tipoPrestacion:?');
+        query.where({ 'solicitud.tipoPrestacion.id': { $in: hudsTipoPrestaciones.map(id => Types.ObjectId(id)) } });
+        conceptosPermitidosHuds = await obtenerConceptosPermitidosHuds(req);
+    }
+
     if (req.query.organizacion) {
         query.where('solicitud.organizacion.id').equals(req.query.organizacion);
     }
@@ -575,6 +740,9 @@ router.get('/prestaciones', async (req: any, res, next) => {
             const profesional = Auth.getProfesional(req);
             const profesionalId = profesional && profesional.id && profesional.id.toString();
             for (let i = 0; i < data.length; i++) {
+                if (conceptosPermitidosHuds) {
+                    filtrarSolicitudesHuds(data[i], conceptosPermitidosHuds);
+                }
                 let profId = false;
                 if (data[i].solicitud.profesional && data[i].solicitud.profesional.id) {
                     profId = data[i].solicitud.profesional.id.toString();
@@ -731,6 +899,15 @@ router.patch('/prestaciones/:id', (req: Request, res, next) => {
                     if ((req as any).user.usuario.username !== data.estadoActual.createdBy.documento && !puedeValidar) {
                         return next('Solo puede romper la validación el usuario que haya creado.');
                     }
+                }
+                let fueraDePlazo = false;
+                try {
+                    fueraDePlazo = await estaFueraDePlazoRomperValidacion(data);
+                } catch (error) {
+                    return next(error);
+                }
+                if (fueraDePlazo) {
+                    return next('El tiempo para romper la validación ha vencido.');
                 }
                 const estadoModificada = {
                     tipo: 'modificada',

@@ -21,6 +21,7 @@ export interface ITipoPrestacion extends Document {
     tiempoVigencia?: number;
     videoConferencia?: Boolean;
     permiteElegirAmbito?: Boolean;
+    tiempoLimiteRomperValidacion?: number;
 }
 
 export const tipoPrestacionSchema = new Schema({
@@ -72,6 +73,10 @@ export const tipoPrestacionSchema = new Schema({
         type: Boolean,
         required: false,
         default: false
+    },
+    tiempoLimiteRomperValidacion: {
+        type: Number,
+        required: false
     }
 });
 

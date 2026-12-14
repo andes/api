@@ -1,3 +1,10 @@
+## [5.151.1](https://github.com/andes/api/compare/v5.151.0...v5.151.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **LAB:** corrige funcionalidad perdida en rebases sobre valores de referencia ([#2382](https://github.com/andes/api/issues/2382)) ([3d34f1d](https://github.com/andes/api/commit/3d34f1d2ffab982ff2c4d90469b240c35a650ba2))
+
 # [5.151.0](https://github.com/andes/api/compare/v5.150.0...v5.151.0) (2026-11-25)
 
 
