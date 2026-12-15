@@ -23,13 +23,33 @@ export async function actualizarCapacidad(req, res, eliminar: boolean) {
     const efector = await Organizacion.findOne({
         _id: organizacion,
         'unidadesOrganizativas.conceptId': conceptId
-    }, { _id: 1 });
+    }, { unidadesOrganizativas: 1 });
     if (!efector) {
         return res.status(400).json({ message: 'La unidad organizativa no pertenece al efector' });
     }
+    const anterior = estado.capacidadOcupacion?.find(item => item.conceptId === conceptId);
     estado.capacidadOcupacion = (estado.capacidadOcupacion || []).filter(item => item.conceptId !== conceptId);
-    if (!eliminar) {
-        estado.capacidadOcupacion.push({ conceptId, capacidad });
+    if (anterior || !eliminar) {
+        const usuario = req.user.usuario;
+        const capacidadActual = eliminar ? null : capacidad;
+        const term = efector.unidadesOrganizativas.find(unidad => unidad.conceptId === conceptId).term;
+        estado.capacidadOcupacion.push({
+            conceptId,
+            term,
+            capacidad: capacidadActual,
+            historial: [
+                {
+                    fecha: new Date(),
+                    capacidad: capacidadActual,
+                    usuario: {
+                        id: usuario.id,
+                        usuario: usuario.username,
+                        nombreCompleto: usuario.nombreCompleto
+                    }
+                },
+                ...(anterior?.historial || [])
+            ]
+        });
     }
     // Control de versión para no perder cambios simultáneos en otras unidades.
     estado.increment();
