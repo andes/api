@@ -25,10 +25,13 @@ describe('Capacidad de ocupación de internación', () => {
         jest.clearAllMocks();
         (Auth.check as jest.Mock).mockReturnValue(true);
         (Auth.getOrganization as jest.Mock).mockReturnValue('000000000000000000000001');
-        (Organizacion.findOne as jest.Mock).mockResolvedValue({ _id: '000000000000000000000001' });
+        (Organizacion.findOne as jest.Mock).mockResolvedValue({
+            unidadesOrganizativas: [{ conceptId: '123', term: 'Clínica médica' }]
+        });
         req = {
             params: { id: '000000000000000000000002', conceptId: '123' },
-            body: { capacidad: 10 }
+            body: { capacidad: 10 },
+            user: { usuario: { id: 'usuario-1', username: 'medico', nombreCompleto: 'Ana Pérez' } }
         };
         res = { status: jest.fn(), sendStatus: jest.fn(), json: jest.fn() };
         Object.values(res).forEach((fn: any) => fn.mockReturnValue(res));
@@ -91,19 +94,27 @@ describe('Capacidad de ocupación de internación', () => {
 
     it('acepta el identificador de una unidad registrada aunque no sea numérico', async () => {
         req.params.conceptId = 'unidad-123';
+        (Organizacion.findOne as jest.Mock).mockResolvedValue({
+            unidadesOrganizativas: [{ conceptId: 'unidad-123', term: 'Clínica médica' }]
+        });
         await EstadosCtr.guardarCapacidad(req, res);
         expect(Organizacion.findOne).toHaveBeenCalledWith({
             _id: '000000000000000000000001',
             'unidadesOrganizativas.conceptId': 'unidad-123'
-        }, { _id: 1 });
+        }, { unidadesOrganizativas: 1 });
         expect(estado.save).toHaveBeenCalledTimes(1);
     });
 
     it('agrega una unidad conservando las otras y la configuración existente', async () => {
         await EstadosCtr.guardarCapacidad(req, res);
-        expect(estado.capacidadOcupacion).toEqual([
-            { conceptId: '456', capacidad: 5 }, { conceptId: '123', capacidad: 10 }
-        ]);
+        expect(estado.capacidadOcupacion[0]).toEqual({ conceptId: '456', capacidad: 5 });
+        expect(estado.capacidadOcupacion[1]).toEqual({
+            conceptId: '123', term: 'Clínica médica', capacidad: 10,
+            historial: [{
+                fecha: expect.any(Date), capacidad: 10,
+                usuario: { id: 'usuario-1', usuario: 'medico', nombreCompleto: 'Ana Pérez' }
+            }]
+        });
         expect(estado.columns).toEqual({ documento: true });
         expect(estado.increment).toHaveBeenCalled();
         expect(estado.audit).toHaveBeenCalledWith(req);
@@ -111,23 +122,39 @@ describe('Capacidad de ocupación de internación', () => {
     });
 
     it('actualiza una unidad existente sin duplicarla', async () => {
-        estado.capacidadOcupacion.push({ conceptId: '123', capacidad: 2 });
+        const cambioAnterior = { fecha: new Date('2026-01-01'), capacidad: 2, usuario: { id: 'otro', usuario: 'otro', nombreCompleto: 'Otro Usuario' } };
+        estado.capacidadOcupacion.push({ conceptId: '123', capacidad: 2, historial: [cambioAnterior] });
         await EstadosCtr.guardarCapacidad(req, res);
-        expect(estado.capacidadOcupacion.filter(item => item.conceptId === '123')).toEqual([
-            { conceptId: '123', capacidad: 10 }
-        ]);
+        const actualizadas = estado.capacidadOcupacion.filter(item => item.conceptId === '123');
+        expect(actualizadas).toHaveLength(1);
+        expect(actualizadas[0].term).toBe('Clínica médica');
+        expect(actualizadas[0].capacidad).toBe(10);
+        expect(actualizadas[0].historial).toEqual([expect.objectContaining({ capacidad: 10 }), cambioAnterior]);
     });
 
     it('admite documentos anteriores que no tienen capacidadOcupacion', async () => {
         delete estado.capacidadOcupacion;
         await EstadosCtr.guardarCapacidad(req, res);
-        expect(estado.capacidadOcupacion).toEqual([{ conceptId: '123', capacidad: 10 }]);
+        expect(estado.capacidadOcupacion).toEqual([expect.objectContaining({ conceptId: '123', term: 'Clínica médica', capacidad: 10 })]);
     });
 
-    it('elimina únicamente la capacidad de la unidad seleccionada', async () => {
-        estado.capacidadOcupacion.push({ conceptId: '123', capacidad: 10 });
+    it('desactiva únicamente la capacidad seleccionada y conserva su historial', async () => {
+        const cambioAnterior = { fecha: new Date('2026-01-01'), capacidad: 10, usuario: { id: 'otro', usuario: 'otro', nombreCompleto: 'Otro Usuario' } };
+        estado.capacidadOcupacion.push({ conceptId: '123', capacidad: 10, historial: [cambioAnterior] });
         await EstadosCtr.eliminarCapacidad(req, res);
-        expect(estado.capacidadOcupacion).toEqual([{ conceptId: '456', capacidad: 5 }]);
+        expect(estado.capacidadOcupacion[0]).toEqual({ conceptId: '456', capacidad: 5 });
+        expect(estado.capacidadOcupacion[1]).toEqual(expect.objectContaining({ conceptId: '123', term: 'Clínica médica', capacidad: null }));
+        expect(estado.capacidadOcupacion[1].historial).toEqual([expect.objectContaining({ capacidad: null }), cambioAnterior]);
+    });
+
+    it('reactiva una capacidad sin perder los cambios anteriores', async () => {
+        const eliminacion = { fecha: new Date('2026-01-01'), capacidad: null, usuario: { id: 'otro', usuario: 'otro', nombreCompleto: 'Otro Usuario' } };
+        estado.capacidadOcupacion.push({ conceptId: '123', capacidad: null, historial: [eliminacion] });
+        await EstadosCtr.guardarCapacidad(req, res);
+        const actual = estado.capacidadOcupacion.find(item => item.conceptId === '123');
+        expect(actual.term).toBe('Clínica médica');
+        expect(actual.capacidad).toBe(10);
+        expect(actual.historial).toEqual([expect.objectContaining({ capacidad: 10 }), eliminacion]);
     });
 
     it('informa conflictos de edición sin sobrescribir silenciosamente', async () => {
@@ -147,6 +174,15 @@ describe('Capacidad de ocupación de internación', () => {
         const documento = new Estados({});
         expect(documento.capacidadOcupacion).toBeUndefined();
         expect(documento.validateSync()).toBeUndefined();
+    });
+
+    it('el esquema permite conservar una capacidad eliminada', () => {
+        const documento = new Estados({ capacidadOcupacion: [{
+            conceptId: '123', term: 'Clínica médica', capacidad: null,
+            historial: [{ fecha: new Date(), capacidad: null, usuario: { id: 'usuario-1', usuario: 'medico', nombreCompleto: 'Ana Pérez' } }]
+        }] });
+        expect(documento.validateSync()).toBeUndefined();
+        expect(documento.toObject().capacidadOcupacion[0].term).toBe('Clínica médica');
     });
 
     it.each([0, -1, 1.5, Infinity])('el esquema rechaza la capacidad %s', capacidad => {
