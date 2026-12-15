@@ -12,6 +12,7 @@ export interface IEstados {
     relaciones: { origen: IEstadoKey; destino: IEstadoKey }[];
     historialMedico: boolean;
     listadoInternacion: boolean;
+    capacidadOcupacion?: { conceptId: string; capacidad: number }[];
     configPases: { sala: Types.ObjectId; allowCama: boolean };
 }
 
@@ -59,6 +60,18 @@ const EstadoSchema = new Schema({
     turnero: SchemaTypes.Mixed,
     historialMedico: Boolean,
     listadoInternacion: Boolean,
+    capacidadOcupacion: {
+        default: undefined,
+        type: [{
+            _id: false,
+            conceptId: { type: String, required: true },
+            capacidad: { type: Number, required: true, min: 1, validate: Number.isSafeInteger }
+        }],
+        validate: {
+            validator: valores => !valores || new Set(valores.map(item => item.conceptId)).size === valores.length,
+            message: 'No se puede repetir la unidad organizativa'
+        }
+    },
     planIndicaciones: {
         required: false,
         type: {
