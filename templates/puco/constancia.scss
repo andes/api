@@ -1,26 +1,70 @@
+@import '../_base/tipografia';
+
+// Márgenes laterales en los bloques y no en html: en el template del header Chromium fija el ancho del body
+// al de la página, y un padding en html lo corre a la derecha y recorta la imagen de ese lado.
 html {
-    display: inline-block;
-    padding: 0 2rem;
-    font-family: sans-serif;
-    margin-top: 0;
+    margin: 0;
+    font-family: $pdf-fuente;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
 }
 
 body {
     margin: 0;
 }
 
+// Header de página: imagen de 1460x200 (sumar 1460x193). A 100% de ancho medía 2.9cm de alto y, sumado al
+// ~0.5cm que Chromium deja arriba del template, se cortaba en el margen superior de 3cm de la ruta.
+// Con alto fijo de 2.2cm (~16cm de ancho) termina a ~2.7cm.
 .logoHeader {
-    width: 100%;
+    display: block;
+    height: 2.2cm;
+    width: auto;
+    max-width: 19cm;
+    margin: 0 auto;
+}
+
+main {
+    margin: 0 1cm;
+    font-size: $pdf-texto;
+}
+
+.titulo {
+    margin: .3cm 0 .5cm;
+    font-size: $pdf-titulo-principal;
+    font-weight: $pdf-negrita;
 }
 
 .bordered-section {
     border: #000000 2px solid;
-    border-radius: 40px;
-    padding: 1.5rem;
-    line-height: 1.1rem;
-    font-size: 0.6rem;
+    border-radius: 1cm;
+    padding: .6cm;
+    font-size: $pdf-texto;
+    line-height: $pdf-interlineado;
+
+    .row {
+        margin-bottom: .1cm;
+    }
+
+    .separado {
+        margin-top: .35cm;
+    }
 }
 
-.leyenda p {
-    font-size: 0.7rem;
+.nombre-seccion {
+    font-size: $pdf-subtitulo;
+    font-weight: $pdf-negrita;
+}
+
+.obra-social {
+    font-size: $pdf-subtitulo;
+}
+
+.leyenda {
+    margin-top: .8cm;
+
+    p {
+        margin: 0 0 .3cm;
+        font-size: $pdf-texto;
+    }
 }

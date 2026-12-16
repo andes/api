@@ -37,7 +37,7 @@ function sendPdf(res: any, pdfBuffer: Buffer, options: { filename?: string; disp
 router.post('/reporteDerivacion', Auth.authenticate(), async (req: any, res, next) => {
     try {
         const derivacion = new Derivacion(req);
-        const opciones = { margin: { top: '3cm' } };
+        const opciones = { margin: { top: '3cm', bottom: '1.5cm' } }; // sin footer: el default de 3.5cm queda en blanco
         const pdfBuffer = await derivacion.informe(opciones);
         return sendPdf(res, pdfBuffer, { filename: 'reporte-derivacion.pdf', disposition: 'attachment' });
     } catch (err) {
@@ -51,7 +51,8 @@ router.post('/reporteDerivacion', Auth.authenticate(), async (req: any, res, nex
  */
 router.post('/censo', async (req: any, res, next) => {
     const docCenso = new InformeCenso('diario', req);
-    const opciones = { margin: { top: '6cm' } };
+    // El header ocupa unos 4cm y el censo no tiene footer.
+    const opciones = { margin: { top: '4.3cm', bottom: '1.5cm' } };
     const pdfBuffer = await docCenso.informe(opciones);
 
     return sendPdf(res, pdfBuffer);
@@ -60,7 +61,7 @@ router.post('/censo', async (req: any, res, next) => {
 
 router.post('/censoMensual', async (req: any, res, next) => {
     const docCenso = new InformeCenso('mensual', req);
-    const opciones = { margin: { top: '6cm' }, landscape: true };
+    const opciones = { margin: { top: '4.3cm', bottom: '1.5cm' }, landscape: true };
     const pdfBuffer = await docCenso.informe(opciones);
 
     return sendPdf(res, pdfBuffer);
@@ -260,7 +261,8 @@ router.post('/arancelamiento/:tipo?', Auth.authenticate(), async (req: any, res)
 });
 
 router.post('/agenda/:id', Auth.authenticate(), async (req: any, res) => {
-    const opciones = { margin: { top: '3cm' }, landscape: true };
+    // sin footer: el margen inferior por defecto (3.5cm) quedaba en blanco
+    const opciones = { margin: { top: '2.5cm', bottom: '1.5cm' }, landscape: true };
     const docAgenda = new Agenda(req);
     const pdfBuffer = await docAgenda.informe(opciones);
 
@@ -282,14 +284,16 @@ router.get('/credencialProfesional/:idProfesional/:idFormacionGrado/:qrcode', Au
     const idFormacionGrado = req.params.idFormacionGrado;
     const qrcode = req.params.qrcode;
     const certificado = new CredencialProfesional(idProfesional, idFormacionGrado, qrcode);
-    const opciones = { margin: { top: '3cm' } };
+    // La credencial no tiene header ni footer: los márgenes por defecto dejaban franjas en blanco.
+    const opciones = { margin: { top: '1.5cm', bottom: '1.5cm' } };
     const pdfBuffer = await certificado.informe(opciones);
 
     return sendPdf(res, pdfBuffer);
 });
 
 router.post('/listadoTurnos', Auth.authenticate(), async (req: any, res, next) => {
-    const opciones = { margin: { top: '3cm' } };
+    // sin footer: el margen inferior por defecto (3.5cm) quedaba en blanco
+    const opciones = { margin: { top: '3cm', bottom: '1.5cm' } };
     const docTurnos = new InformeTurnos(req);
     const pdfBuffer = await docTurnos.informe(opciones);
 
@@ -303,7 +307,7 @@ router.post('/listadoTurnos', Auth.authenticate(), async (req: any, res, next) =
  */
 router.get('/recetas/:idPrestacion/:idRegistro?', Auth.authenticate(), async (req: any, res, next) => {
     try {
-        const opciones = { margin: { top: '6cm' } };
+        const opciones = { margin: { top: '5cm' } };
         const idPrestacion = req.params.idPrestacion;
         const idRegistro = req.params.idRegistro;
         const recetasIds = req.query.recetasIds ? String(req.query.recetasIds).split(',').filter(Boolean) : null;
@@ -317,7 +321,7 @@ router.get('/recetas/:idPrestacion/:idRegistro?', Auth.authenticate(), async (re
 
 router.post('/recetas', Auth.authenticate(), async (req: any, res, next) => {
     try {
-        const opciones = { margin: { top: '6cm' } };
+        const opciones = { margin: { top: '5cm' } };
         const idPrestacion = req.body.idPrestacion;
         const idRegistro = req.body.idRegistro;
         const recetasIds = req.body.recetasIds || req.body.recetas || null;

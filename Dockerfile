@@ -19,6 +19,9 @@ RUN apk add --no-cache \
     ttf-freefont \
     ttf-liberation
 
+# Los PDFs usan Liberation Sans en todo el informe (ver docker/fonts/local.conf).
+COPY docker/fonts/local.conf /etc/fonts/local.conf
+
 WORKDIR /usr/src/api
 
 COPY package.json package-lock.json ./

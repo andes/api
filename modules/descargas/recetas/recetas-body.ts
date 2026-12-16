@@ -12,7 +12,7 @@ export class RecetasBody extends HTMLComponent {
             {{#each recetas}}
             <section class="contenedor-informe receta-page" style="{{#unless @last}}page-break-after: always;{{/unless}} margin-top:0; padding-top:0;">
                 <article class="cabezal-conceptos horizontal" style="width:100%; display:block; margin-top:0; padding-top:0;">
-                    <div style="display:flex; gap: 2rem; width:100%; margin-top:0; flex-wrap: wrap;">
+                    <div style="display:flex; gap: .8cm; width:100%; margin-top:0; flex-wrap: wrap;">
                         <div class="contenedor-bloque-texto">
                             <h6 class="bolder">Vigente Desde</h6>
                             <h6>{{fechaEmision}}</h6>
@@ -29,10 +29,10 @@ export class RecetasBody extends HTMLComponent {
                         <tbody>
                             <tr>
                                 <td style="width:65%; vertical-align:top; border:0px none; padding:0;">
-                                    <h3 style="margin:0; font-size:0.32cm;">RECETA MÉDICA</h3>
+                                    <h3 class="receta-titulo">RECETA MÉDICA</h3>
                                     <div style="margin-top:0.15cm;">
                                         <h6 class="volanta" style="display:inline;">ESTADO RECETA. </h6>
-                                        <h6 style="display:inline; font-weight:900; text-transform: capitalize;">{{estadoReceta}}</h6>
+                                        <h6 class="bolder" style="display:inline; text-transform: capitalize;">{{estadoReceta}}</h6>
                                     </div>
                                 </td>
                                 <td style="width:35%; vertical-align:top; text-align:right; border:0px none; padding:0;">
@@ -47,28 +47,28 @@ export class RecetasBody extends HTMLComponent {
                     <table class="table table-bordered" style="width:100%; margin-top:0.2cm;">
                         <thead>
                             <tr>
-                                <th colspan="2" style="text-align:left; background-color:#f0f0f0; font-size:0.26cm; padding:0.15cm;">
+                                <th colspan="2" class="receta-medicamento">
                                     <div>{{nombre}}</div>
-                                    {{#if esMagistral}}<div style="font-weight:900; font-size:0.22cm; margin-top:0.1cm;">FÓRMULA MAGISTRAL</div>{{/if}}
-                                    {{#if tratamientoProlongado}}<div style="font-weight:700; font-size:0.22cm; margin-top:0.05cm;">TRATAMIENTO PROLONGADO — Mes {{ordenTratamiento}} de {{totalTratamiento}}</div>{{/if}}
+                                    {{#if esMagistral}}<div class="receta-aviso">FÓRMULA MAGISTRAL</div>{{/if}}
+                                    {{#if tratamientoProlongado}}<div class="receta-aviso">TRATAMIENTO PROLONGADO — Mes {{ordenTratamiento}} de {{totalTratamiento}}</div>{{/if}}
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="font-weight:900;">Cantidad</td>
+                                <td class="receta-rotulo">Cantidad</td>
                                 <td>{{cantidad}}</td>
                             </tr>
                             <tr>
-                                <td style="font-weight:900;">Dosis diaria</td>
+                                <td class="receta-rotulo">Dosis diaria</td>
                                 <td>{{dosisDiaria}}</td>
                             </tr>
                             <tr>
-                                <td style="font-weight:900;">Diagnóstico</td>
+                                <td class="receta-rotulo">Diagnóstico</td>
                                 <td>{{diagnostico}}</td>
                             </tr>
                             <tr>
-                                <td style="font-weight:900;">Obra Social</td>
+                                <td class="receta-rotulo">Obra Social</td>
                                 <td>
                                     {{obraSocial}}
                                     {{#if numeroAfiliado}}<br><small>Af. {{numeroAfiliado}}</small>{{/if}}
@@ -80,21 +80,21 @@ export class RecetasBody extends HTMLComponent {
                     {{#if notaMedica}}
                     <div style="margin-top:0.25cm;">
                         <h6 class="volanta">NOTA MÉDICA PARA EL PACIENTE</h6>
-                        <p style="font-style:italic; font-size:0.23cm; margin:0.05cm 0 0 0;">{{notaMedica}}</p>
+                        <p class="receta-nota">{{notaMedica}}</p>
                     </div>
                     {{/if}}
                     {{#if mostrarFirma}}
-                    <div style="margin-top:0.8cm; text-align:center;">
+                    <div class="receta-firma">
                         {{#if firma}}
-                        <p style="font-weight:bold; font-style:italic; font-size:0.24cm; margin:0 0 0.15cm 0;">Este documento ha sido firmado electronicamente por:</p>
+                        <p class="receta-firma-leyenda">Este documento ha sido firmado electronicamente por:</p>
                         <img src="data:image/png;base64,{{{firma}}}" style="max-height:2cm; max-width:5cm; display:block; margin:0 auto;" />
                         {{/if}}
                         {{#if matriculas}}
                         <hr style="width:7cm; margin:0.25cm auto 0.15cm auto;" />
                         {{/if}}
-                        {{#if detalle}}<p style="font-weight:bold; font-size:0.22cm; margin:0;">{{detalle}}</p>{{/if}}
-                        {{#if detalle2}}<p style="font-size:0.2cm; margin:0.05cm 0 0 0;">{{detalle2}}</p>{{/if}}
-                        {{#if matriculas}}<p style="font-size:0.18cm; line-height:0.24cm; margin:0.15cm 0 0 0;">{{{matriculas}}}</p>{{/if}}
+                        {{#if detalle}}<p class="receta-firma-nombre">{{detalle}}</p>{{/if}}
+                        {{#if detalle2}}<p class="receta-firma-detalle">{{detalle2}}</p>{{/if}}
+                        {{#if matriculas}}<p class="receta-firma-detalle">{{{matriculas}}}</p>{{/if}}
                     </div>
                     {{/if}}
                 </div>
