@@ -245,7 +245,8 @@ export async function crearRecetaInsumo(dataRecetaInsumo, req) {
                     tiempoTratamiento: tratamientoProlongado ? insumo.tiempoTratamiento : null,
                     ordenTratamiento: i,
                     cantidad: insumo.cantidad,
-                    especificacion: insumo.especificacion
+                    especificacion: insumo.especificacion,
+                    notaFarmacia: insumo.notaFarmacia || null
                 };
             } else {
                 recetaInsumo.insumo = {

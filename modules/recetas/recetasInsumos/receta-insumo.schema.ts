@@ -21,7 +21,8 @@ const insumoSubSchema = new mongoose.Schema({
     tratamientoProlongado: Boolean,
     tiempoTratamiento: mongoose.SchemaTypes.Mixed,
     ordenTratamiento: Number,
-    especificacion: String
+    especificacion: String,
+    notaFarmacia: String
 }, { _id: false });
 
 const cancelarSchema = new mongoose.Schema({
