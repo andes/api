@@ -50,6 +50,14 @@ router.get('/historial', async (req, res, next) => {
 function getAgenda(idAgenda) {
     return Agenda.findById(idAgenda).exec();
 }
+
+async function solicitudTopPendiente(idPrestacion) {
+    if (!Types.ObjectId.isValid(idPrestacion)) {
+        return false;
+    }
+    const prestacion: any = await Prestacion.findById(idPrestacion).select('inicio estadoActual.tipo').exec();
+    return prestacion?.inicio === 'top' && prestacion?.estadoActual?.tipo === 'pendiente';
+}
 function getCarpeta(nroDocumento, idOrganizacion) {
     return carpetaPaciente.find({ documento: nroDocumento, 'carpetaEfectores.organizacion._id': idOrganizacion }).exec();
 }
@@ -58,6 +66,9 @@ router.patch('/turno/agenda/:idAgenda', async (req, res, next) => {
     const continues = ValidateDarTurno.checkTurno(req.body);
 
     if (continues.valid) {
+        if (req.body.idPrestacion && !await solicitudTopPendiente(req.body.idPrestacion)) {
+            return next('La solicitud TOP ya no está pendiente');
+        }
         let agendaRes;
         try {
             agendaRes = await getAgenda(req.params.idAgenda);
@@ -176,6 +187,9 @@ router.patch('/turno/:idTurno/bloque/:idBloque/agenda/:idAgenda/', async (req: a
     const pacienteTurno = req.body.paciente;
 
     if (continues.valid) {
+        if (req.body.idPrestacion && !await solicitudTopPendiente(req.body.idPrestacion)) {
+            return next('La solicitud TOP ya no está pendiente');
+        }
         const accesosVirtuales = await turnosController.getAccesosVirtuales();
         const agendaRes: any = await getAgenda(req.body.idAgenda);
         const pacienteMPI = await PacienteCtr.findById(req.body.paciente.id) as any;
