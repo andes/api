@@ -774,3 +774,216 @@ export async function buscarRecetasInsumosConFiltros(req) {
         return err;
     }
 }
+
+async function fetchRecetasInsumosExpandidas(recetasOriginales: any[]) {
+    const recetasExpandidas: any[] = [];
+    const procesados = new Set();
+
+    for (const recetaOriginal of recetasOriginales) {
+        const esProlongado = recetaOriginal.insumo?.tratamientoProlongado && recetaOriginal.idRegistro != null;
+        if (esProlongado) {
+            const insumoKey = recetaOriginal.insumo?.id || recetaOriginal.insumo?.nombre || '';
+            const groupKey = `${recetaOriginal.idRegistro}-${insumoKey}`;
+            if (!procesados.has(groupKey)) {
+                procesados.add(groupKey);
+
+                const filtroInsumo: any = { idRegistro: recetaOriginal.idRegistro };
+                if (recetaOriginal.insumo?.id) {
+                    filtroInsumo['insumo.id'] = recetaOriginal.insumo.id;
+                } else if (recetaOriginal.insumo?.nombre) {
+                    filtroInsumo['insumo.nombre'] = recetaOriginal.insumo.nombre;
+                }
+
+                const prolongadas = await RecetaInsumo.find(filtroInsumo).sort({ 'insumo.ordenTratamiento': 1 });
+
+                for (const r of prolongadas) {
+                    if (!recetasExpandidas.find(e => e._id.toString() === r._id.toString())) {
+                        recetasExpandidas.push(r);
+                    }
+                }
+            }
+        } else {
+            if (!recetasExpandidas.find(e => e._id.toString() === recetaOriginal._id.toString())) {
+                recetasExpandidas.push(recetaOriginal);
+            }
+        }
+    }
+    return recetasExpandidas;
+}
+
+async function validarRenovacionInsumo(recetaOriginal: any) {
+    const estadoActual = recetaOriginal.estadoActual?.tipo;
+
+    if (!['finalizada', 'vencida'].includes(estadoActual)) {
+        throw new RecetaNotEdit(
+            `La receta de insumo ${recetaOriginal._id} está en estado "${estadoActual}" y no puede renovarse. Solo se permiten estados: finalizada, vencida`
+        );
+    }
+
+    const estuveSuspendida = recetaOriginal.estados?.some((e: any) => e.tipo === 'suspendida');
+    if (estuveSuspendida) {
+        throw new RecetaNotEdit(`La receta de insumo ${recetaOriginal._id} fue suspendida y no puede renovarse`);
+    }
+
+    if (recetaOriginal.idRegistro) {
+        const pendiente = await RecetaInsumo.findOne({
+            idRegistro: recetaOriginal.idRegistro,
+            'estadoActual.tipo': 'pendiente'
+        });
+        if (pendiente) {
+            throw new RecetaNotEdit(
+                `La receta de insumo ${recetaOriginal._id} tiene recetas pendientes del tratamiento prolongado y no puede renovarse`
+            );
+        }
+    }
+
+    const fechaLimiteRenovacion = moment().subtract(1, 'year').toDate();
+    if (recetaOriginal.fechaRegistro < fechaLimiteRenovacion) {
+        throw new RecetaNotEdit(
+            `La receta de insumo ${recetaOriginal._id} tiene más de 1 año de antigüedad y no puede renovarse`
+        );
+    }
+}
+
+async function aplicarRenovacionInsumo(recetaOriginal: any, profesionalData: any, organizacion: any, ahora: Date, req: any, nuevoIdRegistro: string, tieneObraSocial: boolean, obraSocial: any) {
+    const insumo = recetaOriginal.insumo;
+    const esProlongado = insumo?.tratamientoProlongado && insumo?.tiempoTratamiento?.id != null;
+    const ordenTratamiento = insumo?.ordenTratamiento || 0;
+
+    const recetaObj = recetaOriginal.toObject();
+    delete recetaObj._id;
+    delete recetaObj.id;
+    const recetaNueva: any = new RecetaInsumo(recetaObj);
+    recetaNueva.idReceta = undefined;
+    recetaNueva.idRegistro = nuevoIdRegistro;
+
+    if (tieneObraSocial && recetaNueva.paciente) {
+        recetaNueva.paciente.obraSocial = (obraSocial && obraSocial.nombre !== 'Sin obra social') ? obraSocial : null;
+    }
+
+    recetaNueva.profesional = profesionalData as any;
+    recetaNueva.organizacion = {
+        id: Types.ObjectId(organizacion.id),
+        nombre: organizacion.nombre
+    } as any;
+
+    recetaNueva.fechaRegistro = moment(ahora).add(ordenTratamiento * 30, 'days').toDate();
+    recetaNueva.origenExterno = undefined as any;
+
+    const nuevoEstado = ordenTratamiento < 1 ? 'vigente' : 'pendiente';
+    recetaNueva.estados = [{ tipo: nuevoEstado } as any];
+    recetaNueva.estadosDispensa = [{ tipo: 'sin-dispensa', fecha: ahora } as any];
+
+    recetaNueva.dispensa = [];
+    recetaNueva.appNotificada = [];
+
+    const MAX_RENOVACIONES = 12;
+    let numRenovacion: number;
+
+    if (recetaOriginal.numeroRenovacion != null) {
+        if (esProlongado) {
+            const cantMeses = parseInt(insumo.tiempoTratamiento.id, 10);
+            numRenovacion = recetaOriginal.numeroRenovacion + cantMeses;
+        } else {
+            numRenovacion = recetaOriginal.numeroRenovacion + 1;
+        }
+    } else {
+        if (esProlongado) {
+            const cantMeses = parseInt(insumo.tiempoTratamiento.id, 10);
+            numRenovacion = cantMeses + 1 + ordenTratamiento;
+        } else {
+            numRenovacion = 1;
+        }
+    }
+
+    if (numRenovacion > MAX_RENOVACIONES) {
+        throw new RecetaNotEdit(
+            `La receta de insumo ${recetaOriginal._id} ya alcanzó el máximo de ${MAX_RENOVACIONES} renovaciones`
+        );
+    }
+
+    recetaNueva.idRecetaOriginal = recetaOriginal.idRecetaOriginal || recetaOriginal._id.toString();
+    recetaNueva.numeroRenovacion = numRenovacion;
+
+    if (req.user) {
+        Auth.audit(recetaNueva as any, req);
+    } else {
+        recetaNueva.audit(req);
+    }
+    await recetaNueva.save();
+
+    return recetaNueva;
+}
+
+export async function renovarRecetasInsumos(req) {
+    const { recetasIds, profesional: profBody, organizacion, obraSocial } = req.body;
+    const tieneObraSocial = Object.prototype.hasOwnProperty.call(req.body, 'obraSocial');
+
+    try {
+        if (!recetasIds || !Array.isArray(recetasIds) || recetasIds.length === 0) {
+            throw new ParamsIncorrect('Se requiere al menos un ID de receta en recetasIds');
+        }
+        if (!profBody || !profBody.id) {
+            throw new ParamsIncorrect('Se requiere el objeto profesional con id');
+        }
+        if (!organizacion || !organizacion.id) {
+            throw new ParamsIncorrect('Se requiere el objeto organizacion con id');
+        }
+
+        const idsInvalidos = recetasIds.filter(id => !Types.ObjectId.isValid(id));
+        if (idsInvalidos.length > 0) {
+            throw new ParamsIncorrect(`IDs de receta inválidos: ${idsInvalidos.join(', ')}`);
+        }
+
+        const recetasOriginales: any[] = await RecetaInsumo.find({
+            _id: { $in: recetasIds.map(id => Types.ObjectId(id)) }
+        });
+
+        if (recetasOriginales.length !== recetasIds.length) {
+            const encontrados = recetasOriginales.map(r => r._id.toString());
+            const faltantes = recetasIds.filter(id => !encontrados.includes(id));
+            throw new RecetaNotFound(`Recetas de insumos no encontradas: ${faltantes.join(', ')}`);
+        }
+
+        const recetasExpandidas: any[] = await fetchRecetasInsumosExpandidas(recetasOriginales);
+
+        const profAndes: any = await Profesional.findById(profBody.id);
+        if (!profAndes) {
+            throw new ParamsIncorrect('Profesional no encontrado en la base de datos');
+        }
+        const { profesionGrado, matriculaGrado, especialidades } = await getProfesionActualizada(profAndes);
+        const profesionalData = {
+            _id: profAndes._id,
+            id: profAndes._id,
+            nombre: profAndes.nombre,
+            apellido: profAndes.apellido,
+            documento: profAndes.documento,
+            profesion: profesionGrado,
+            especialidad: especialidades,
+            matricula: matriculaGrado
+        };
+
+        for (const recetaOriginal of recetasExpandidas) {
+            await validarRenovacionInsumo(recetaOriginal);
+        }
+
+        const nuevasRecetas = [];
+        const ahora = new Date();
+        const nuevosIdRegistro = new Map<string, string>();
+        for (const recetaOriginal of recetasExpandidas) {
+            const keyRegistro = recetaOriginal.idRegistro || recetaOriginal._id.toString();
+            if (!nuevosIdRegistro.has(keyRegistro)) {
+                nuevosIdRegistro.set(keyRegistro, new Types.ObjectId().toString());
+            }
+            const nuevoIdRegistro = nuevosIdRegistro.get(keyRegistro);
+            const recetaRenovada = await aplicarRenovacionInsumo(recetaOriginal, profesionalData, organizacion, ahora, req, nuevoIdRegistro, tieneObraSocial, obraSocial);
+            nuevasRecetas.push(recetaRenovada);
+        }
+
+        return nuevasRecetas;
+
+    } catch (err) {
+        createLog.error('renovarRecetasInsumos', { recetasIds, profBody, organizacion }, err, req);
+        return err;
+    }
+}

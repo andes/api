@@ -120,7 +120,7 @@ EventCore.on('mpi:pacientes:update', async (paciente: any, changeFields: string[
 });
 
 EventCore.on('mpi:pacientes:findById', async (paciente: IPacienteDoc) => {
-    if (paciente._id) {
+    if (paciente?._id) {
         // Bloque de codigo temporal, hasta depurar OS con valor [null]  ---------------
         if (paciente.financiador && paciente.financiador[0] === null) {
             paciente.financiador = null;
