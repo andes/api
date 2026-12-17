@@ -25,6 +25,8 @@ En producción, después de compilar (`npm run tsc`), ejecutar:
 
 No ejecutar el worker dentro de las réplicas de API ni en el arranque de `index.js`.
 
+`npm run jobs` / `node jobs/agenda-worker.js` solo inicia el worker dedicado y **no expone HTTP ni una URL propia**; al arrancar muestra un mensaje indicando los jobs registrados y que la UI se sirve desde la API en `http://localhost:3002/agenda/`. Si dentro del worker aparecen warnings de conexión Mongo provenientes de procesos hijos (`jobs/manual.js`), revisar que las conexiones legacy de Mongoose usen `useUnifiedTopology: true` (ya configurado en `connections.ts`).
+
 ## Variables de entorno
 
 Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_KEY`, `LDAP`, etc.):

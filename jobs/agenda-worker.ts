@@ -19,6 +19,11 @@ async function main(): Promise<void> {
         },
     });
     await worker.start();
+    const jobNames = report.catalog.map(item => item.name).join(', ');
+    process.stdout.write(
+        `[jobs] Worker Agenda iniciado (proceso dedicado sin servidor HTTP). Jobs: ${jobNames || 'ninguno'}. `
+        + 'La UI/API se sirve desde la instancia de API en http://localhost:3002/agenda/\n',
+    );
     log('worker listo', {
         catalog: report.catalog.map(item => item.name),
         omitted: report.omitted,
