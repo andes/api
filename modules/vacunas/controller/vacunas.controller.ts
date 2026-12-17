@@ -46,7 +46,10 @@ export async function exportCovid19(horas, pacienteId?, desde?, hasta?) {
     const end = hasta ? moment(hasta).toDate() : moment().toDate();
     const match = {
         'estadoActual.tipo': 'validada',
-        'ejecucion.registros.concepto.conceptId': { $in: ['1821000246103', '840534001'] }
+        $or: [
+            { 'ejecucion.registros.valor.vacuna': { $exists: true } },
+            { 'ejecucion.registros.registros.valor.vacuna': { $exists: true } }
+        ]
     };
 
     // Es necesario mantener este if por si la solicitud viene de monitoreo, en ese caso no usa filtro de fechas
@@ -82,7 +85,7 @@ export async function exportCovid19(horas, pacienteId?, desde?, hasta?) {
         if (!prestacionRegistrada) {
             const prestacionAux: any = new Prestacion(unaPrestacion);
             const registros = prestacionAux.getRegistros(true);
-            const registroVacuna = registros.find(registro => registro.concepto.conceptId === '840534001'); // Me quedo con el registro de la vacuna
+            const registroVacuna = registros.find(registro => registro.valor?.vacuna);
             let paciente: any = await Paciente.findById(unaPrestacion.paciente.id);
             if (!paciente.activo && paciente.idPacientePrincipal) {
                 paciente = await Paciente.findById(paciente.idPacientePrincipal);
