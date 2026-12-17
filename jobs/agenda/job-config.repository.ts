@@ -78,7 +78,7 @@ export class JobConfigRepository {
     private defaultsFromDefinition(definition: AgendaJobDefinition, now: Date): AgendaJobConfig {
         return {
             name: definition.name,
-            enabled: true,
+            enabled: definition.defaultEnabled !== false,
             cron: definition.defaultCron,
             timezone: definition.defaultTimezone,
             action: definition.action,

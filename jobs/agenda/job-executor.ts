@@ -37,6 +37,7 @@ function executeChildProcess(
 
     return new Promise<void>((resolve, reject) => {
         let settled = false;
+        let stderrOutput = '';
         let child: ChildProcess;
         try {
             child = spawnFn(nodePath, ['jobs/manual.js', action], {
@@ -78,7 +79,10 @@ function executeChildProcess(
             child.stdout.on('data', data => process.stdout.write(data));
         }
         if (child.stderr) {
-            child.stderr.on('data', data => process.stderr.write(data));
+            child.stderr.on('data', data => {
+                stderrOutput = `${stderrOutput}${data.toString()}`.slice(-2000);
+                process.stderr.write(data);
+            });
         }
         child.on('error', error => {
             finish(new Error(`Error ejecutando job ${jobName}: ${error.message}`));
@@ -89,7 +93,10 @@ function executeChildProcess(
                 return;
             }
             const suffix = signal ? ` (señal ${signal})` : '';
-            finish(new Error(`Job ${jobName} finalizó con código ${code}${suffix}`));
+            const lines = stderrOutput.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            const detail = lines.find(line => line.startsWith('[jobs]')) || lines[0];
+            const detailSuffix = detail ? `: ${detail}` : '';
+            finish(new Error(`Job ${jobName} finalizó con código ${code}${suffix}${detailSuffix}`));
         });
     });
 }

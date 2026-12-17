@@ -12,24 +12,20 @@ async function run(done) {
         const today = new Date(moment().format('YYYY-MM-DD'));
         const campanias: any = await campaniasCtrl.campaniasVigentes(today);
         if (campanias.length > 0) {
-            campanias.forEach(async c => {
+            for (const c of campanias) {
                 const ids: any = await authController.getPatientIdEnabledAccounts();
-                ids.forEach(i => {
+                for (const i of (ids || [])) {
                     const datos = {
                         account: i,
                         campania: c
                     };
                     NotificationService.notificarCampaniaSalud(datos);
-                    return done;
-                });
-            });
-
-        } else {
-            return done;
+                }
+            }
         }
-
+        done();
     } catch (e) {
-        return done;
+        done(e);
     }
 }
 

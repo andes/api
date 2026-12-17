@@ -1,7 +1,7 @@
 import { exportFichaSNVS } from './exportNexosFichaSisa';
 
 function run(done) {
-    exportFichaSNVS(done);
+    return exportFichaSNVS(done);
 }
 
 export = run;

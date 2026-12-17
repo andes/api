@@ -271,5 +271,6 @@ export async function updateInsriptosFallecidos() {
             }
         }
     } catch (err) {
+        throw err;
     }
 }

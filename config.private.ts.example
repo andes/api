@@ -194,6 +194,10 @@ export const SMSendpoints = {
     urlNumero: ''
 };
 
+// Las entradas declaradas aquí tienen prioridad sobre el manifiesto versionado
+// de jobs/agenda/legacy-jobs.ts y se siembran habilitadas por defecto.
+// Los entrypoints legacy no declarados se exponen desde el manifiesto con el
+// cron placeholder '0 0 0 1 1 *' y enabled=false hasta configurarlos en /agenda.
 export const jobs = [
     {
         when: '*/5 * * * * * ',

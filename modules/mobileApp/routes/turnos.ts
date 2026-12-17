@@ -17,7 +17,7 @@ const router = express.Router();
 // Envía el sms al paciente recordando el turno con 24 Hs de antelación
 router.post('/turnos/smsRecordatorioTurno', (req, res, next) => {
 
-    recordatorioController.enviarTurnoRecordatorio();
+    recordatorioController.enviarTurnoRecordatorio().catch(() => undefined);
     res.json({});
 });
 

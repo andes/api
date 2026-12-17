@@ -63,8 +63,9 @@ describe('Wrapper de ejecución de jobs ANDES', () => {
 
         const promise = handler({ attrs: { data: { manual: true } } });
         await waitFor(() => spawn.mock.calls.length > 0);
+        child.stderr.emit('data', Buffer.from('[jobs] Error ejecutando ./jobs/roboSenderJob: fallo de prueba\n'));
         child.emit('close', 1, null);
-        await expect(promise).rejects.toThrow(/código 1/);
+        await expect(promise).rejects.toThrow(/código 1.*fallo de prueba/);
     });
 
     it('aplica timeout y envía kill al proceso hijo', async () => {

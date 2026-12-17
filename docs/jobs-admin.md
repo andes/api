@@ -72,22 +72,91 @@ Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_K
 ## Catálogo y configuración persistente
 
 - Colección **`agendaJobConfigs`** (MongoDB principal, índice único por `name`): campos `name`, `enabled`, `cron`, `timezone`, `action`, `timeoutMs`, `concurrency`, `updatedBy`, `createdAt`, `updatedAt`.
-- El catálogo de metadata se arma en `jobs/agenda/catalog.ts` a partir de la lista `jobs` de `config.private.ts`:
-  - `action` → `action` (ruta ejecutable por `jobs/manual.js`, p. ej. `./jobs/roboSenderJob`);
-  - `when` → `cron` (se normaliza el whitespace);
-  - `concurrent` → `concurrency` (booleano `true`/`false`; también se admite entero positivo en edición);
-  - `timeout` → `timeoutMs` (default 600000 ms = 10 min);
-  - `name` se deriva del basename del `action` (p. ej. `roboSenderJob`).
-- El seed es idempotente (`$setOnInsert`): crea configuraciones faltantes con los defaults y nunca pisa cambios hechos desde la UI/API. Un job sin handler resoluble se informa como **omitido** en el reporte de migración.
-- `npm run jobs:migration` imprime `{ configured, migrated, omitted, seeded }` con el detalle de acciones/crons/timeouts/concurrencia migrados y omitidos.
+- El catálogo de metadata se arma en `jobs/agenda/catalog.ts` combinando dos fuentes:
+  1. El **manifiesto versionado** `jobs/agenda/legacy-jobs.ts` con los 34 entrypoints ejecutables de `jobs/` (incluido `roboSenderJob`): nombre, acción, descripción, cron placeholder `0 0 0 1 1 *` y `defaultEnabled: false`. Los helpers/scripts `especialidadExport`, `exportNexosFichaSisa`, `exportNexosSisa`, `mapaDeCamasExport`, `perinatalFechaFinEmbarazo` y `migracionPecas` quedan excluidos.
+  2. La lista `jobs` de `config.private.ts`, que tiene **prioridad** sobre el manifiesto para los jobs declarados allí:
+     - `action` → `action` (ruta ejecutable por `jobs/manual.js`, p. ej. `./jobs/roboSenderJob`);
+     - `when` → `cron` (se normaliza el whitespace);
+     - `concurrent` → `concurrency` (booleano `true`/`false`; también se admite entero positivo en edición);
+     - `timeout` → `timeoutMs` (default 600000 ms = 10 min);
+     - `name` se deriva del basename del `action` (p. ej. `roboSenderJob`);
+     - `defaultEnabled: true` para preservar el comportamiento actual de los jobs configurados.
+- Los entrypoints del manifiesto no declarados en `config.private.ts` se siembran con `enabled: false` y el cron placeholder; si se configuran en `config.private.ts` prevalecen los valores de esa entrada.
+- El seed es idempotente (`$setOnInsert`): crea configuraciones faltantes con los defaults (`enabled` según `defaultEnabled`) y nunca pisa cambios hechos desde la UI/API. Un job sin archivo o sin exportación de función ejecutable se informa como **omitido** en el reporte de migración.
+- `npm run jobs:migration` imprime `{ configured, migrated, omitted, seeded }` con el detalle de acciones/crons/timeouts/concurrencia migrados y omitidos. `configured` cuenta las entradas evaluadas del catálogo (incluidos los omitidos).
 - En `agendaJobs` se persiste un único job recurrente (`type: single`) por nombre. Las ejecuciones manuales son jobs one-off (`type: normal`) con `data.manual=true` y no modifican la recurrencia.
 - `enabled=false` cancela/elimina la recurrencia (`type: single`) sin borrar las ejecuciones manuales/históricas; al rehabilitar se vuelve a crear la recurrencia.
 - Historial/estado: `agendaJobs` guarda `lastRunAt`, `lastFinishedAt`, `failedAt`, `failReason`, `failCount`, `nextRunAt`; Agenda se configura con `logging: true`, persistiendo eventos en `agenda_logs` (visible también desde Agendash en `/agenda/api/logs`).
 
+## Jobs migrados y habilitación
+
+Los 34 entrypoints del manifiesto se siembran en `agendaJobConfigs`. `roboSenderJob` mantiene `enabled: true` cuando está declarado en `config.private.ts`; los 33 jobs legacy nuevos se crean con `enabled: false` y cron placeholder `0 0 0 1 1 *`, sin recurrencia activa en `agendaJobs` hasta que se habiliten desde `/agenda`:
+
+| Job | Acción | Descripción | Enabled inicial |
+|---|---|---|---|
+| `actualizarAgendasJob` | `./jobs/actualizarAgendasJob` | Actualiza tipos de turno y estados de agendas del día anterior | `false` |
+| `actualizarCarpetasJob` | `./jobs/actualizarCarpetasJob` | Migra carpetas de pacientes desde SIPS a ANDES | `false` |
+| `actualizarEstadosAgenda` | `./jobs/actualizarEstadosAgenda` | Actualiza estados de agendas para un rango de fechas histórico | `false` |
+| `actualizarEstadosDispensa` | `./jobs/actualizarEstadosDispensa` | Actualiza estados de dispensa de recetas notificadas en la app | `false` |
+| `actualizar-inscriptos-fallecidos` | `./jobs/actualizar-inscriptos-fallecidos` | Marca como fallecidos los inscriptos de vacunación según el servicio de fallecidos | `false` |
+| `actualizar-inscriptosJob` | `./jobs/actualizar-inscriptosJob` | Completa fecha y prestación de vacunación en inscripciones existentes | `false` |
+| `actualizarTurnosDelDiaJob` | `./jobs/actualizarTurnosDelDiaJob` | Actualiza los turnos del día en las agendas | `false` |
+| `actualizarTurnosMobile` | `./jobs/actualizarTurnosMobile` | Actualiza la información de turnos para la app mobile | `false` |
+| `campaniasSaludJob` | `./jobs/campaniasSaludJob` | Envía notificaciones push de campañas de salud vigentes | `false` |
+| `censoMensualJob` | `./jobs/censoMensualJob` | Calcula y almacena el censo mensual de internación | `false` |
+| `CIT-219` | `./jobs/CIT-219` | Codifica turnos ambulatorios validados con diagnósticos faltantes | `false` |
+| `demanda-insatisfecha-corregir` | `./jobs/demanda-insatisfecha-corregir` | Cierra demandas insatisfechas cuando existe un turno asignado | `false` |
+| `desactivarUsuarios` | `./jobs/desactivarUsuarios` | Desactiva organizaciones de usuarios sin actividad reciente | `false` |
+| `encuestaSatisfaccion` | `./jobs/encuestaSatisfaccion` | Envía encuestas de satisfacción a pacientes | `false` |
+| `exportCovid19` | `./jobs/exportCovid19` | Exporta prestaciones de COVID-19 al sistema de vigilancia | `false` |
+| `farmaciasJob` | `./jobs/farmaciasJob` | Descarga turnos y datos de farmacias para el período próximo | `false` |
+| `fueraDeAgendaJob` | `./jobs/fueraDeAgendaJob` | Exporta prestaciones ambulatorias fuera de agenda a PECAS | `false` |
+| `jobEspecialidadExport` | `./jobs/jobEspecialidadExport` | Exporta profesionales y especialidades a BI | `false` |
+| `jobExportFichasSnvsSisa` | `./jobs/jobExportFichasSnvsSisa` | Exporta fichas SNVS a SISA | `false` |
+| `jobExportNexosSisa` | `./jobs/jobExportNexosSisa` | Exporta nexos de casos a SISA | `false` |
+| `jobLAMP` | `./jobs/jobLAMP` | Importa resultados LAMP pendientes de epidemiología | `false` |
+| `jobMapaDeCamasExport` | `./jobs/jobMapaDeCamasExport` | Exporta el mapa de camas y altas a BI | `false` |
+| `jobRecetaControl` | `./jobs/jobRecetaControl` | Genera recetas faltantes desde controles de recetas pendientes | `false` |
+| `pecasConsolidadoJob` | `./jobs/pecasConsolidadoJob` | Consolida los datos de PECAS del día anterior | `false` |
+| `perfilesJob` | `./jobs/perfilesJob` | Actualiza los perfiles de usuarios según sus permisos | `false` |
+| `perinatalUpdateJob` | `./jobs/perinatalUpdateJob` | Actualiza fechas de fin de embarazo en carnets perinatales | `false` |
+| `recordarTurnosJob` | `./jobs/recordarTurnosJob` | Encola y envía recordatorios de turnos por SMS | `false` |
+| `recordatorioAgendaJob` | `./jobs/recordatorioAgendaJob` | Encola y envía recordatorios de turnos por SMS (alias legacy) | `false` |
+| `recordatorioTurnos` | `./jobs/recordatorioTurnos` | Envía recordatorios de turnos de agendas próximas | `false` |
+| `roboSenderJob` | `./jobs/roboSenderJob` | Envía notificaciones y mensajes programados (email, SMS, push, exportaciones) | `true` si está en `config.private.ts` |
+| `vencimientoPrestacion` | `./jobs/vencimientoPrestacion` | Marca como vencidas las prestaciones pendientes o en auditoría | `false` |
+| `vencimientoRecetas` | `./jobs/vencimientoRecetas` | Actualiza recetas pendientes a vigentes y vigentes a vencidas | `false` |
+| `verificaMatriculasGrado` | `./jobs/verificaMatriculasGrado` | Verifica y actualiza vencimiento de matrículas de grado | `false` |
+| `verificaMatriculasPosgrado` | `./jobs/verificaMatriculasPosgrado` | Verifica y actualiza vencimiento de matrículas de posgrado | `false` |
+
+### Habilitar o reprogramar un job
+
+1. Ejecutar `npm run jobs:migration` con las variables `MONGO_MAIN`/`MONGO_LOGS` del entorno y revisar que los 34 jobs figuren en `migrated` y `omitted` esté vacío.
+2. Ingresar a `/agenda/` con un usuario que tenga `jobs:read` y `jobs:write`.
+3. Editar el job, definir un `cron` real (por ejemplo `0 3 * * * *`), ajustar `timezone`, `timeoutMs` y `concurrency`, y guardar con `enabled: true`. Al guardar se sincroniza la recurrencia en `agendaJobs`; deshabilitarlo cancela la recurrencia sin borrar ejecuciones históricas.
+4. Verificar en la UI el historial y que `agendaJobs` tenga una única recurrencia `type: single` para el job.
+5. Para ejecuciones puntuales usar "ejecutar ahora" (`POST /agenda/api/jobs/run-now` con `{ name }`), que no modifica la recurrencia.
+
+### Jobs parametrizados y observaciones
+
+- `exportCovid19`, `fueraDeAgendaJob`, `jobRecetaControl` y `jobExportNexosSisa` leen argumentos de línea de comandos o la variable `HORAS`. Desde `/agenda` se ejecutan con sus **valores por defecto** (`jobs/manual.js <action>` sin argumentos adicionales); la configuración de parámetros por ejecución queda fuera de este cambio.
+- `recordarTurnosJob` y `recordatorioAgendaJob` tienen lógica prácticamente duplicada; se conservan ambos nombres por compatibilidad.
+- `actualizarEstadosAgenda` mantiene fechas hardcodeadas de 2018 y `CIT-219` es un proceso puntual; ambos se exponen deshabilitados por defecto y conviene revisarlos antes de habilitarlos en producción.
+
 ## Cómo agregar un job
 
-1. Crear el handler en `jobs/<nombreJob>.ts` con la firma existente (`function run(done)` / `export = run`), usando la infraestructura de `jobs/manual.js` (conexiones/servicios ya inicializados en el proceso hijo).
-2. Agregar la entrada en `export const jobs = [...]` de `config.private.ts`:
+1. Crear el handler en `jobs/<nombreJob>.ts` con una firma compatible con `jobs/manual.js`: `export = run` donde `run` recibe `done` (`function run(done)`) o devuelve una `Promise` (`async function run(done)`), usando la infraestructura de `jobs/manual.js` (conexiones/servicios ya inicializados en el proceso hijo).
+2. Agregar la entrada en el manifiesto versionado de `jobs/agenda/catalog.ts` (o en `export const jobs` de `config.private.ts` si es un job específico del entorno):
+   ```ts
+   {
+       name: '<nombreJob>',
+       action: './jobs/<nombreJob>',
+       description: 'Descripción legible del job',
+       defaultCron: '0 0 0 1 1 *',   // placeholder válido; se edita desde /agenda
+       defaultEnabled: false         // los jobs nuevos nacen deshabilitados
+   }
+   ```
+   Si se declara en `config.private.ts`, la entrada tiene prioridad y conserva `concurrent`/`timeout`:
    ```ts
    {
        when: '*/15 * * * * *',       // expresión cron (soporta 5 o 6 campos)
@@ -96,15 +165,38 @@ Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_K
        timeout: 600000               // opcional: ms (default 600000)
    }
    ```
-   Opcionalmente agregar una descripción legible en `KNOWN_DESCRIPTIONS` de `jobs/agenda/catalog.ts`.
-3. Compilar (`npm run tsc`) y reiniciar el **worker dedicado**. Al arrancar, el seed crea la configuración faltante en `agendaJobConfigs` y sincroniza la recurrencia en `agendaJobs`.
+3. Compilar (`npm run tsc`) y reiniciar el **worker dedicado**. Al arrancar, el seed crea la configuración faltante en `agendaJobConfigs` y sincroniza la recurrencia en `agendaJobs` solo si está habilitada.
 4. Verificar con `npm run jobs:migration` (el job debe figurar en `migrated`, no en `omitted`) y administrar desde `/agenda` si hace falta ajustar cron/timeout/concurrencia.
 
 ## Wrapper de ejecución compatible
 
 - El worker define un handler Agenda por job que ejecuta el handler existente en un proceso hijo:
   `node jobs/manual.js <action>` con `cwd` en la raíz del proyecto.
-- Respeta la firma legacy `run(done)` (el hijo sale con código 0 en éxito) y registra éxito/fallo en Agenda (`lastFinishedAt`, `failedAt`, `failReason`, logs).
+- `jobs/manual.ts` soporta el contrato dual:
+  - **callback `done`**: `done()` termina con código 0; `done(error)` informa el error y termina con código 1;
+  - **promesa**: si el handler devuelve una `Promise`/thenable, `manual.ts` la espera y termina con 0 al resolverse o con 1 al rechazarse;
+  - un throw síncrono termina con código 1 con el motivo en stderr;
+  - una segunda llamada a `done` o la resolución posterior de la promesa se ignoran (finalización única).
+- Ejemplo de handler con callback:
+  ```ts
+  async function run(done) {
+      try {
+          await tareaDelJob();
+          done();
+      } catch (error) {
+          done(error);
+      }
+  }
+  export = run;
+  ```
+- Ejemplo de handler basado en promesa (equivale al anterior; `manual.ts` finaliza al resolver o rechazar):
+  ```ts
+  async function run() {
+      await tareaDelJob();
+  }
+  export = run;
+  ```
+- Agenda registra éxito/fallo en `lastFinishedAt`, `failedAt`, `failReason` y logs: el wrapper considera fallo todo cierre con código distinto de 0 o señal e incluye en `failReason` el detalle emitido por el handler en stderr.
 - Aplica `timeoutMs` de la configuración: al vencer envía `SIGTERM` al hijo y marca la ejecución como fallida, manteniendo la recurrencia programada.
 - Aplica la concurrencia configurada (`false`/1 = una ejecución a la vez; `true` = permitida; número entero = máximo de ejecuciones simultáneas).
 - Un fallo de un job no bloquea los demás ni cancela su programación.

@@ -142,13 +142,19 @@ describe('Agenda en ANDES: admin sin worker y worker dedicado', () => {
             expect(agenda.start).not.toHaveBeenCalled();
 
             const configs = await service.listConfigs();
-            expect(configs).toHaveLength(1);
-            expect(configs[0]).toMatchObject({
+            expect(configs).toHaveLength(34);
+            expect(configs.find(config => config.name === 'roboSenderJob')).toMatchObject({
                 name: 'roboSenderJob',
                 action: './jobs/roboSenderJob',
                 enabled: true,
                 cron: '*/5 * * * * *',
                 concurrency: false,
+            });
+            expect(configs.find(config => config.name === 'actualizarAgendasJob')).toMatchObject({
+                name: 'actualizarAgendasJob',
+                action: './jobs/actualizarAgendasJob',
+                enabled: false,
+                cron: '0 0 0 1 1 *',
             });
 
             const updated = await service.updateConfig('roboSenderJob', {
@@ -185,8 +191,8 @@ describe('Agenda en ANDES: admin sin worker y worker dedicado', () => {
             expect(service.isProcessorActive()).toBe(false);
 
             const migration = await service.getMigrationReport();
-            expect(migration.configured).toBe(1);
-            expect(migration.migrated).toHaveLength(1);
+            expect(migration.configured).toBe(34);
+            expect(migration.migrated).toHaveLength(34);
             expect(migration.omitted).toEqual([]);
         } finally {
             await service.close();
@@ -232,8 +238,9 @@ describe('Agenda en ANDES: admin sin worker y worker dedicado', () => {
         try {
             await worker.start();
             expect(worker.isStarted()).toBe(true);
-            expect(agenda.define).toHaveBeenCalledTimes(1);
+            expect(agenda.define).toHaveBeenCalledTimes(34);
             expect(agenda.define.mock.calls[0][0]).toBe('roboSenderJob');
+            expect(agenda.every).toHaveBeenCalledTimes(1);
             expect(agenda.every).toHaveBeenCalledWith(
                 '* * * * * *',
                 'roboSenderJob',
