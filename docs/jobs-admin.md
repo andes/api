@@ -6,6 +6,7 @@ ANDES separa la API HTTP del proceso que ejecuta jobs:
 
 - **API HTTP (`node index.js`)**: expone la API de ANDES y la administración de jobs en `/agenda` (Agendash 8 con assets locales + login/permisos ANDES). Usa `AgendaAdminService`, que crea una conexión propia a MongoDB/Agenda 6 pero **nunca llama `agenda.start()` ni ejecuta handlers**. Puede desplegarse en varias réplicas.
 - **Worker dedicado (`node jobs/agenda-worker.js`)**: única instancia que registra handlers, sincroniza las programaciones recurrentes de `agendaJobConfigs` en `agendaJobs`, llama `agenda.start()` y ejecuta cada job mediante el wrapper compatible con `jobs/manual.js`. En producción debe desplegarse en **una única instancia dedicada**, separada de las réplicas HTTP.
+- El worker **también sirve la administración `/agenda`** en su propio puerto (`AGENDA_ADMIN_PORT`, default `3003`) con el mismo login/RBAC/sanitización/auditoría que la API, por lo que alcanza con levantar `npm run jobs` para ver la UI sin levantar la API completa. Se puede deshabilitar con `AGENDA_ADMIN_ENABLED=false` cuando la UI se exponga solo desde la API (puerto 3002). Ambas instancias comparten `MONGO_MAIN`/`MONGO_LOGS`; en producción elegir una URL pública (`AGENDA_ADMIN_URL`) o enrutar `/agenda` por proxy al proceso que corresponda.
 
 Scripts de `package.json`:
 
@@ -25,7 +26,7 @@ En producción, después de compilar (`npm run tsc`), ejecutar:
 
 No ejecutar el worker dentro de las réplicas de API ni en el arranque de `index.js`.
 
-`npm run jobs` / `node jobs/agenda-worker.js` solo inicia el worker dedicado y **no expone HTTP ni una URL propia**; al arrancar muestra un mensaje indicando los jobs registrados y que la UI se sirve desde la API en `http://localhost:3002/agenda/`. Si dentro del worker aparecen warnings de conexión Mongo provenientes de procesos hijos (`jobs/manual.js`), revisar que las conexiones legacy de Mongoose usen `useUnifiedTopology: true` (ya configurado en `connections.ts`).
+`npm run jobs` / `node jobs/agenda-worker.js` inicia el worker dedicado y, por defecto, también su servidor de administración en `http://localhost:3003/agenda/` (configurable con `AGENDA_ADMIN_PORT`/`AGENDA_ADMIN_HOST`; deshabilitable con `AGENDA_ADMIN_ENABLED=false`). Al arrancar muestra la URL activa y los jobs registrados. Para el login contra `authUsers` y la auditoría con `@andes/log`, el worker usa `MONGO_MAIN`/`MONGO_LOGS` (las mismas bases que la API); si dentro del worker aparecen warnings de conexión Mongo provenientes de procesos hijos (`jobs/manual.js`), revisar que las conexiones legacy de Mongoose usen `useUnifiedTopology: true` (ya configurado en `connections.ts`).
 
 ## Variables de entorno
 
@@ -37,6 +38,9 @@ Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_K
 | `MONGO_LOGS` | Base de logs de `@andes/log`; la auditoría de administración se escribe en la colección `jobs-admin`. | `mongodb://localhost:27017/andesLogs` |
 | `AGENDA_TIMEZONE` | Zona horaria por defecto para jobs migrados. | `America/Argentina/Buenos_Aires` |
 | `AGENDA_PROCESS_EVERY_MS` | Frecuencia de polling del worker Agenda en ms (soporta crons con segundos como `*/5 * * * * *`). | `1000` |
+| `AGENDA_ADMIN_ENABLED` | Sirve la administración `/agenda` desde el proceso worker. `false` deja el worker solo como ejecutor. | `true` |
+| `AGENDA_ADMIN_PORT` | Puerto HTTP de la administración en el worker (la API sigue en `3002`). | `3003` |
+| `AGENDA_ADMIN_HOST` | Host de escucha del servidor de administración del worker. | todas las interfaces |
 | `AGENDA_LOGIN_MAX_ATTEMPTS` | Máximo de intentos fallidos de login por IP+usuario antes de responder 429. | `5` |
 | `AGENDA_LOGIN_WINDOW_MS` | Ventana del rate limit de login en ms. | `900000` |
 | `AGENDA_SESSION_COOKIE_SECURE` | Override opcional de `Secure` para la cookie de sesión; por defecto `true` en `NODE_ENV=production`. | vacío |
@@ -56,7 +60,7 @@ Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_K
 
 ## Sesión de la UI `/agenda`
 
-- URL: `http://<host>:3002/agenda/` (login en `/agenda/login`).
+- URLs: `http://<host>:3002/agenda/` en la API o `http://<host>:3003/agenda/` en el worker dedicado (login en `/agenda/login`).
 - Login: `POST /agenda/auth/login` con `{ usuario, password, organizacion? }` reutiliza las credenciales de `authUsers`/LDAP de ANDES. Si el usuario tiene varias organizaciones activas y no envía `organizacion`, responde `requiresOrganization` con la lista para seleccionar; si tiene una sola la selecciona automáticamente.
 - Cookie: `agenda_session`, `HttpOnly`, `SameSite=Strict`, `Path=/agenda`, `Secure` en producción, expiración alineada a `Auth.expiresIn` (8 h).
 - Logout: `POST /agenda/auth/logout` limpia la cookie y revoca el token en memoria del proceso API.
@@ -122,8 +126,8 @@ Además de las variables existentes de ANDES (`MONGO_MAIN`, `MONGO_LOGS`, `APP_K
   1. Respaldar/verificar MongoDB >= 4 y las variables `MONGO_MAIN`/`MONGO_LOGS` de destino.
   2. Ejecutar `npm run jobs:migration`; revisar `migrated` y corregir `omitted` (handler faltante, cron inválido, etc.).
   3. Ejecutar `npm run jobs:seed-module` con `AGENDA_ADMIN_URL` público; asignar `jobs:read`/`jobs:write` a los perfiles/usuarios definidos.
-  4. Detener el proceso anterior que ejecutaba `node-schedule` (`node jobs/scheduler.js`) y desplegar una única instancia de `node jobs/agenda-worker.js`.
-  5. Verificar en `agendaJobs` que cada job tenga una sola recurrencia (`type: single`) y que las réplicas de API solo exponen `/agenda` sin iniciar el procesador.
+  4. Detener el proceso anterior que ejecutaba `node-schedule` (`node jobs/scheduler.js`) y desplegar una única instancia de `node jobs/agenda-worker.js`. El worker puede servir la UI en `AGENDA_ADMIN_PORT` (`3003` por defecto) o deshabilitarse con `AGENDA_ADMIN_ENABLED=false` si la UI se publica solo desde la API.
+  5. Verificar en `agendaJobs` que cada job tenga una sola recurrencia (`type: single`), que las réplicas de API no inicien el procesador y que la URL pública de `/agenda` (`AGENDA_ADMIN_URL`) apunte al proceso expuesto.
 - Rollback: detener el worker nuevo; volver a desplegar la versión anterior de `api` con su `node-schedule`/`jobs/scheduler.ts` y activar el proceso viejo. No hace falta borrar `agendaJobConfigs`, `agendaJobs` ni `agenda_logs`: se conservan historial y configuración. No ejecutar ambos schedulers a la vez para un mismo job.
 
 ## Verificación local
@@ -136,4 +140,4 @@ npm run jobs:migration
 npm run jobs:seed-module
 ```
 
-Para pruebas end-to-end locales: levantar MongoDB, configurar `MONGO_MAIN` apuntando a la base de prueba, iniciar la API (`node index.js`) y el worker en otra terminal (`AGENDA_PROCESS_EVERY_MS=500 node jobs/agenda-worker.js`), acceder a `http://localhost:3002/agenda/` y verificar login, edición de configuración, ejecución manual, historial, permisos por organización y logout.
+Para pruebas end-to-end locales alcanza con MongoDB + worker: configurar `MONGO_MAIN`/`MONGO_LOGS` apuntando a la base de prueba y ejecutar `AGENDA_PROCESS_EVERY_MS=500 node jobs/agenda-worker.js`; acceder a `http://localhost:3003/agenda/` (sin necesidad de levantar la API completa) y verificar login, edición de configuración, ejecución manual, historial, permisos por organización y logout. Si se levanta además la API (`node index.js`), la misma UI también está disponible en `http://localhost:3002/agenda/`.

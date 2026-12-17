@@ -3,7 +3,8 @@
 // MONGO_LOGS: base de logs de @andes/log (colección jobs-admin para auditoría).
 // AGENDA_TIMEZONE (default America/Argentina/Buenos_Aires), AGENDA_PROCESS_EVERY_MS (default 1000),
 // AGENDA_LOGIN_MAX_ATTEMPTS (5), AGENDA_LOGIN_WINDOW_MS (900000),
-// AGENDA_SESSION_COOKIE_SECURE (vacío; true en producción), AGENDA_ADMIN_URL (linkAcceso módulo).
+// AGENDA_SESSION_COOKIE_SECURE (vacío; true en producción), AGENDA_ADMIN_URL (linkAcceso módulo; por defecto api:3002/agenda/),
+// AGENDA_ADMIN_ENABLED (true; el worker sirve /agenda), AGENDA_ADMIN_PORT (3003), AGENDA_ADMIN_HOST.
 function getEnv(key, _default, type = 's') {
     if (!!process.env[key] === false) {
         return _default;

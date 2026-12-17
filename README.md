@@ -82,8 +82,8 @@ La administración de jobs se sirve en `http://localhost:3002/agenda/` (login co
 
 ```bash
 npm run tsc
-node index.js          # API HTTP (no inicia Agenda worker)
-node jobs/agenda-worker.js   # worker dedicado (única instancia ejecutora)
+node index.js          # API HTTP + UI /agenda en puerto 3002 (no inicia Agenda worker)
+node jobs/agenda-worker.js   # worker dedicado (única instancia ejecutora) + UI /agenda en puerto 3003
 npm run jobs:migration       # reporte de migrados/omitidos a agendaJobConfigs
 npm run jobs:seed-module     # alta idempotente del módulo en modulos
 ```

@@ -3,6 +3,7 @@ import { buildCatalogReport } from './agenda/catalog';
 import { createAgendaConnection } from './agenda/agenda-runtime';
 import { AgendaWorker } from './agenda/agenda-worker';
 import { JobConfigRepository } from './agenda/job-config.repository';
+import { startStandaloneJobsAdminServer, StandaloneJobsAdminServer } from '../modules/jobs-admin/jobs-admin.http';
 
 const log = debug('jobs:worker');
 
@@ -20,9 +21,18 @@ async function main(): Promise<void> {
     });
     await worker.start();
     const jobNames = report.catalog.map(item => item.name).join(', ');
+
+    let adminServer: StandaloneJobsAdminServer | null = null;
+    if (process.env.AGENDA_ADMIN_ENABLED !== 'false') {
+        adminServer = await startStandaloneJobsAdminServer();
+        process.stdout.write(
+            `[jobs] Administración de jobs disponible en ${adminServer.url} `
+            + '(mismo login/permisos ANDES; AGENDA_ADMIN_ENABLED=false para deshabilitar)\n',
+        );
+    }
     process.stdout.write(
-        `[jobs] Worker Agenda iniciado (proceso dedicado sin servidor HTTP). Jobs: ${jobNames || 'ninguno'}. `
-        + 'La UI/API se sirve desde la instancia de API en http://localhost:3002/agenda/\n',
+        `[jobs] Worker Agenda iniciado (proceso dedicado). Jobs: ${jobNames || 'ninguno'}. `
+        + 'La API HTTP de ANDES sigue siendo otro proceso (puerto 3002)\n',
     );
     log('worker listo', {
         catalog: report.catalog.map(item => item.name),
@@ -38,6 +48,9 @@ async function main(): Promise<void> {
         closing = true;
         log('cerrando worker por señal %s', signal);
         try {
+            if (adminServer) {
+                await adminServer.close();
+            }
             await connection.close();
             process.exit(0);
         } catch (error) {
