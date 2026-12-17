@@ -331,6 +331,15 @@ export default [
         ]
     },
     {
+        key: 'jobs',
+        title: 'Administración de Jobs',
+        comment: 'Acceso a la administración y ejecución de jobs programados',
+        child: [
+            { key: 'read', title: 'Ver jobs e historial', type: 'boolean' },
+            { key: 'write', title: 'Administrar jobs', comment: 'Ejecutar, reprogramar, pausar/reanudar, editar configuración y eliminar jobs', type: 'boolean' }
+        ]
+    },
+    {
         key: 'usuarios',
         title: 'Gestor de usuarios',
         avoidAll: true,

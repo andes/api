@@ -29,7 +29,9 @@ export function setupUpMongo() {
     let mongoServer: any;
     beforeAll(async () => {
         try {
-            mongoServer = await MongoMemoryServer.create();
+            mongoServer = await MongoMemoryServer.create({
+                instance: { storageEngine: 'wiredTiger' },
+            });
             const mongoUri = mongoServer.getUri();
             await mongoose.connect(mongoUri, { useNewUrlParser: true, useUnifiedTopology: true });
         } catch (error) {

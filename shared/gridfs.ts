@@ -1,8 +1,10 @@
 import * as mongoose from 'mongoose';
-import { GridFSBucket } from 'mongodb';
+
+const GridFSBucketCtor = mongoose.mongo.GridFSBucket;
+type GridFSBucket = InstanceType<typeof GridFSBucketCtor>;
 
 export function createGridFSBucket(bucketName: string): GridFSBucket {
-    return new GridFSBucket(mongoose.connection.db, {
+    return new GridFSBucketCtor(mongoose.connection.db, {
         bucketName
     });
 }

@@ -1,5 +1,6 @@
 import * as mongoose from 'mongoose';
-import { GridFSBucket } from 'mongodb';
+
+const { GridFSBucket } = mongoose.mongo;
 
 export function makeFsFirma() {
     return new GridFSBucket(mongoose.connection.db, {

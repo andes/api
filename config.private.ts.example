@@ -1,3 +1,9 @@
+// Variables específicas de administración de jobs (ver docs/jobs-admin.md):
+// MONGO_MAIN / AGENDA_MONGODB_URI: MongoDB donde viven agendaJobConfigs, agendaJobs y agenda_logs.
+// MONGO_LOGS: base de logs de @andes/log (colección jobs-admin para auditoría).
+// AGENDA_TIMEZONE (default America/Argentina/Buenos_Aires), AGENDA_PROCESS_EVERY_MS (default 1000),
+// AGENDA_LOGIN_MAX_ATTEMPTS (5), AGENDA_LOGIN_WINDOW_MS (900000),
+// AGENDA_SESSION_COOKIE_SECURE (vacío; true en producción), AGENDA_ADMIN_URL (linkAcceso módulo).
 function getEnv(key, _default, type = 's') {
     if (!!process.env[key] === false) {
         return _default;

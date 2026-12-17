@@ -75,3 +75,17 @@ En caso de querer borrar todos los datos:
 ```bash
 npm run docker:down -- -v
 ```
+
+## Administración de jobs (Agenda 6 + Agendash 8)
+
+La administración de jobs se sirve en `http://localhost:3002/agenda/` (login con credenciales de ANDES y permisos `jobs:read`/`jobs:write`). La API **no ejecuta jobs**; las ejecuciones corren en una única instancia dedicada del worker:
+
+```bash
+npm run tsc
+node index.js          # API HTTP (no inicia Agenda worker)
+node jobs/agenda-worker.js   # worker dedicado (única instancia ejecutora)
+npm run jobs:migration       # reporte de migrados/omitidos a agendaJobConfigs
+npm run jobs:seed-module     # alta idempotente del módulo en modulos
+```
+
+Documentación operativa completa (arquitectura, variables, `agendaJobConfigs`, permisos sin rol nuevo, cómo agregar un job, migración y rollback): [docs/jobs-admin.md](./docs/jobs-admin.md).

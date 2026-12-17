@@ -61,6 +61,9 @@ export function initAPI(app: Express) {
     const { setupServices } = require('./services');
     setupServices(app);
 
+    // Administración de jobs (Agendash 8 + login/permisos ANDES)
+    app.use('/agenda', require('./modules/jobs-admin/jobs-admin.routes').JobsAdminRouter);
+
     // Carga los módulos y rutas
     for (const m in config.modules) {
         if (config.modules[m].active) {
