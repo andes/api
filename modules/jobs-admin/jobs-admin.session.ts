@@ -5,7 +5,6 @@ import { Profesional } from '../../core/tm/schemas/profesional';
 import { userScheduler } from '../../config.private';
 import { Auth } from '../../auth/auth.class';
 import { checkPassword } from '../../auth/ldap.controller';
-import * as configPrivate from '../../config.private';
 
 const sha1Hash = require('sha1');
 
@@ -272,17 +271,14 @@ export async function authenticateAgendaUser(
     organizacion?: any,
 ): Promise<LoginOutcome> {
     const userResponse = await findAuthUser(usuario);
-    if (!userResponse || !userResponse.user || !userResponse.user.activo) {
+    if (!userResponse || !userResponse.user || userResponse.user.activo === false) {
         return { status: 'invalid' };
     }
     const user: any = userResponse.user;
-    let valid = false;
-    let ldapUser: any = null;
-
-    if (configPrivate.auth.useLdap) {
-        ldapUser = await checkPassword(user, password);
-        valid = !!ldapUser && typeof ldapUser === 'object';
-    }
+    // Misma validación que el login actual de ANDES: checkPassword (LDAP/cache)
+    // con fallback al hash SHA1 guardado en authUsers.
+    const ldapUser: any = await checkPassword(user, password);
+    let valid = !!ldapUser && typeof ldapUser === 'object';
     if (!valid && user.password && user.password === sha1Hash(password)) {
         valid = true;
     }
@@ -321,10 +317,17 @@ export async function authenticateAgendaUser(
         return { status: 'invalid' };
     }
     if (ldapUser && ldapUser.nombre) {
-        // Mantiene el nombre de LDAP como en el login existente de ANDES.
+        // Mismo comportamiento del login ANDES: actualiza nombre y cachea el hash del password validado.
         AuthUsers.updateOne(
             { _id: user._id },
-            { $set: { nombre: ldapUser.nombre, apellido: ldapUser.apellido } },
+            {
+                $set: {
+                    nombre: ldapUser.nombre,
+                    apellido: ldapUser.apellido,
+                    password: sha1Hash(password),
+                    lastLogin: new Date(),
+                },
+            },
         ).catch(() => undefined);
     }
     return {
@@ -342,7 +345,7 @@ export async function switchAgendaOrganization(
         return null;
     }
     const userResponse = await findAuthUser(currentUsername);
-    if (!userResponse || !userResponse.user || !userResponse.user.activo) {
+    if (!userResponse || !userResponse.user || userResponse.user.activo === false) {
         return null;
     }
     const user: any = userResponse.user;

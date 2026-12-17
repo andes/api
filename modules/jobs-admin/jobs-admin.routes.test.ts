@@ -320,10 +320,24 @@ describe('Autenticación y sesión de administración de jobs ANDES', () => {
     });
 
     it('rechaza credenciales inválidas sin cookie', async () => {
-        await createAuthUser([{ nombre: 'Org A', permisos: ['jobs:read'] }]);
-        const res = await login(12345678, 'password-incorrecto');
-        expect(res.status).toBe(401);
-        expect(getSessionCookieHeader(res)).toBe('');
+        const ldapController = require('../../auth/ldap.controller');
+        const spy = jest.spyOn(ldapController, 'checkPassword').mockResolvedValue(null);
+        try {
+            await createAuthUser([{ nombre: 'Org A', permisos: ['jobs:read'] }]);
+            const res = await login(12345678, 'password-incorrecto');
+            expect(res.status).toBe(401);
+            expect(getSessionCookieHeader(res)).toBe('');
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('permite login de usuario local sin campo activo, igual que el login ANDES', async () => {
+        const user = await createAuthUser([{ nombre: 'Org Local', permisos: ['jobs:read', 'jobs:write'] }]);
+        await AuthUsers.updateOne({ _id: user._id }, { $unset: { activo: 1 } });
+        const res = await login(12345678, 'secreto123');
+        expect(res.status).toBe(200);
+        expect(getSessionCookieHeader(res)).toContain('agenda_session=');
     });
 
     it('si el usuario tiene varias organizaciones pide selección antes de crear sesión', async () => {
@@ -432,16 +446,23 @@ describe('Autenticación y sesión de administración de jobs ANDES', () => {
 
     it('limita intentos fallidos de login con 429', async () => {
         process.env.AGENDA_LOGIN_MAX_ATTEMPTS = '3';
-        await createAuthUser([{ nombre: 'Org A', permisos: ['jobs:read'] }]);
-        for (let i = 0; i < 3; i++) {
-            const res = await login(12345678, 'mal-password');
-            expect(res.status).toBe(401);
+        const ldapController = require('../../auth/ldap.controller');
+        const spy = jest.spyOn(ldapController, 'checkPassword').mockResolvedValue(null);
+        try {
+            await createAuthUser([{ nombre: 'Org A', permisos: ['jobs:read'] }]);
+            for (let i = 0; i < 3; i++) {
+                const res = await login(12345678, 'mal-password');
+                expect(res.status).toBe(401);
+            }
+            const blocked = await login(12345678, 'mal-password');
+            expect(blocked.status).toBe(429);
+            resetLoginRateLimiter();
+            spy.mockRestore();
+            const ok = await login(12345678, 'secreto123');
+            expect(ok.status).toBe(200);
+        } finally {
+            spy.mockRestore();
         }
-        const blocked = await login(12345678, 'mal-password');
-        expect(blocked.status).toBe(429);
-        resetLoginRateLimiter();
-        const ok = await login(12345678, 'secreto123');
-        expect(ok.status).toBe(200);
     });
 });
 
