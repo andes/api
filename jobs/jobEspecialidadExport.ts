@@ -1,7 +1,7 @@
 import { exportEspecialidad } from './especialidadExport';
 
 function run(done) {
-    exportEspecialidad(done);
+    return exportEspecialidad(done);
 }
 
 export = run;

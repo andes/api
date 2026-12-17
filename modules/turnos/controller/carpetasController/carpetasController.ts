@@ -88,6 +88,7 @@ export async function migrar() {
     } catch (err) {
         logger('Error al obtener la organización', err);
         LoggerJobs.log('actualizar carpetas', 'Error al obtener la organización: ' + err);
+        throw err;
     }
 
     async function migrarEfector(element: any) {

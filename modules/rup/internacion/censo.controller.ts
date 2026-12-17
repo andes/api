@@ -532,6 +532,8 @@ export async function censoMensualJob(done) {
         }
     } catch (err) {
         await logger.error('censoMensualLog', err, userScheduler);
+        done(err);
+        return;
     }
 
     done();

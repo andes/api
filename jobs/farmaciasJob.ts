@@ -5,8 +5,8 @@ function run(done) {
     const start = moment(new Date()).format('YYYY-MM-DD');
     const end = moment(new Date()).add(20, 'days').format('YYYY-MM-DD');
     farmacias.donwloadData(start, end)
-        .then(done)
-        .catch(done);
+        .then(() => done())
+        .catch(error => done(error));
 }
 
 export = run;

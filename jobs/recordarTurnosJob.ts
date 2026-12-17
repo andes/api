@@ -1,9 +1,13 @@
 import * as recordatorioCtrl from './../modules/mobileApp/controller/RecordatorioController';
 
-function run() {
-    recordatorioCtrl.buscarTurnosARecordar(1).then(() => {
-        recordatorioCtrl.enviarTurnoRecordatorio();
-    });
+async function run(done) {
+    try {
+        await recordatorioCtrl.buscarTurnosARecordar(1);
+        await recordatorioCtrl.enviarTurnoRecordatorio();
+        done();
+    } catch (error) {
+        done(error);
+    }
 }
 
 export = run;

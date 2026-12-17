@@ -8,8 +8,10 @@ import { exportHudsLog } from './exportHuds.log';
 import { ExportHudsModel } from './exportHuds.schema';
 import { getHUDSExportarModel } from './hudsFiles';
 import { Paciente } from '../../../core-v2/mpi';
-import { ObjectId } from 'mongodb';
+import * as mongoose from 'mongoose';
 import moment = require('moment');
+
+const { ObjectId } = mongoose.mongo;
 const pLimit = require('p-limit');
 
 // convierte un stream a Buffer

@@ -1069,6 +1069,7 @@ export async function actualizarEstadosDispensa() {
         await updateLog.info('actualizarEstadosDispensa', { resultados });
     } catch (error) {
         await informarLog.error('actualizarEstadosDispensa', {}, error);
+        throw error;
     }
 }
 
