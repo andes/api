@@ -13,7 +13,7 @@ _____________________________________________
    Con squash, este título es el mensaje que dispara el release.
 
 2) Completar las secciones de abajo.
-3) 1 approve + CI verde. El creador del PR es responsable de mergearlo.
+3) 1 approve + CI verde. El creador del PR es responsable de mergearlo (Squash and merge).
 4) Si el cambio es de arquitectura/proceso, linkear ADR en andes/andes/docs/adr.
 
 -->
@@ -34,7 +34,7 @@ _____________________________________________
 ### ADR
 <!-- Link al ADR si aplica: https://github.com/andes/andes/tree/master/docs/adr -->
 - [ ] No aplica
-- [ ] Link: 
+- [ ] Link:
 
 ### Requiere actualizaciones en la base de datos
 <!-- Marca con una X la casilla correcta-->
@@ -48,4 +48,62 @@ _____________________________________________
 - [ ] Pendiente de avisar
 - [ ] Avisado
 
+
+### Test
+
+<!--
+Descomentá las opciones que correspondan a los tests que quieras ejecutar.
+Si dejás todas las opciones comentadas, no se ejecutarán los tests.
+
+Documentación:
+https://github.com/andes/andes-test-integracion#readme
+-->
+
+```
+# 1. STACK (entorno de integración)
+# Seleccionar como máximo uno. Por defecto: andes.
+
+# andes
+# pacs
+
+# 2. GRUPOS DE TESTS
+# Seleccionar uno o varios grupos del stack correspondiente.
+# Usar "todos" para ejecutar todos los grupos del stack.
+
+# todos
+
+# Grupos del stack ANDES:
+# core
+# citas
+# rup-internacion
+# rup
+# apps
+# monitoreo
+# mobile
+
+# 3. ARCHIVOS O DIRECTORIOS ESPECÍFICOS (opcional)
+# Alternativa a la selección de grupos.
+# No combinar con grupos ni con "todos".
+
+# cypress/e2e/apps/mobile
+
+# 4. RAMAS DE LOS REPOSITORIOS (opcional)
+# Descomentar y reemplazar "master" por la rama deseada.
+# El repositorio del PR utiliza automáticamente el commit del PR.
+
+# app: master
+# api: master
+# mobile: master
+# monitoreo: master
+# matriculaciones: master
+# tests: master
+```
+
 <!-- Agregar captura de pantalla, si fuera relevante  -->
+
+
+<!-- Código relevante
+  ```
+  (pegar código aquí)
+  ```
+-->
