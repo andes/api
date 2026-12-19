@@ -28,7 +28,7 @@ Además del listado de agendas, el mapa RUP exige:
 
 1. **Filtrar agendas** por los conceptos SNOMED asociados al **servicio intermedio** elegido (no por los tipos que el cliente conoce).
 2. **Notas de calendario** por día y franja horaria, visibles en la grilla semanal, **independientes** de `turno.nota` y de `AgendaSchema.nota`.
-3. **Colores por `conceptId` SNOMED** para las barras del mes, sin depender solo del campo legacy `color` en conceptos turneables, y con reglas por alcance **global / organización / profesional**.
+3. **Colores por `conceptId` SNOMED** para las barras del mes, sin depender solo del campo legacy `color` en conceptos turneables, con reglas globales.
 4. **Dar turno desde un slot** (principalmente UI) que reutiliza el `GET` genérico de agendas con ventana temporal acotada.
 5. **Vista semanal como entrada habitual** del calendario, con carga HTTP acotada a la semana visible, refresh silencioso y grilla de 24 h con layout de turnos/notas solapados.
 6. **Operación sobre turnos asignados** desde la grilla semanal: detalle del turno, indicadores de prestación/asistencia, hover, búsqueda por paciente e iniciar/continuar prestación o registrar asistencia sin abandonar el mapa (salvo navegación a ejecución/validación RUP).
@@ -96,11 +96,11 @@ Separar **presentación del mapa** del catálogo TM (`conceptos-turneables`):
 
 | Aspecto | Decisión |
 |---------|----------|
-| Colección | `mapa-agenda-colores` — un color por `conceptId` y **alcance exclusivo**: `global` \| `organizacion` \| `profesional` |
-| Unicidad | `(conceptId, alcance, organizacion, profesional)` con coherencia de campos por alcance |
-| Lectura del mapa | `GET …/mapa-agenda-colores/resolver` — merge en servidor con precedencia **profesional > organizacion > global**; solo `activo: true` |
+| Colección | `mapa-agenda-colores` — un color por `conceptId`, global (sin alcance ni organización/profesional) |
+| Unicidad | `concepto.conceptId` (`conceptId` y `term` obligatorios) |
+| Lectura del mapa | `GET …/mapa-agenda-colores/resolver` — `[{ conceptId, color }]`, solo `activo: true` |
 | Fallback cliente | `color` del resolver gana sobre `conceptoTurneable.color`; reglas del resolver pueden incluir conceptos no turneables |
-| CRUD | Mismas rutas REST bajo `/api/modules/turnos/mapa-agenda-colores`; permisos de escritura por alcance (`tm:…:global:write`, `turnos:…:organizacion:write`, etc.) |
+| CRUD | Mismas rutas REST bajo `/api/modules/turnos/mapa-agenda-colores`; escritura con `tm:mapa-agenda-colores:global:write` |
 | Query `servicioIntermedio` en `resolver` | Reservado; la API **aún no** filtra por servicio (v2 documentado en referencia) |
 
 **Motivo:** procedimientos del servicio intermedio u otros SNOMED en agenda pueden no estar en conceptos turneables; el mes oculta prestaciones sin color resoluble.
@@ -184,7 +184,7 @@ Overlay CDK (`MapaHoverService`, directiva `mapaHover` / `mapaHoverTurno`) sobre
 |-------------|---------------------|
 | Endpoint `GET /mapa-agendas` que devuelva calendario pre-armado | Duplica lógica de negocio hoy en cliente; acopla API a una sola UX. |
 | Reutilizar `turno.nota` o `agenda.nota` para notas de calendario | Semántica distinta (bloqueo visual multi-turno por servicio); mezclaría con notas clínicas/administrativas del turno. |
-| Solo `conceptoTurneable.color` | No cubre SNOMED del servicio intermedio ni alcance por org/profesional. |
+| Solo `conceptoTurneable.color` | No cubre SNOMED del servicio intermedio. |
 | `403` en nota por id sin permiso | Filtraría existencia del recurso; se prefirió `404` homogéneo con nota de otra organización. |
 
 ## Consecuencias
@@ -207,7 +207,7 @@ Overlay CDK (`MapaHoverService`, directiva `mapaHover` / `mapaHoverTurno`) sobre
 **Operación**
 
 - ABM de colores en app TM: `/tm/mapa-agenda-colores` (no parte del flujo `/rup/mapa_agendas`).
-- Script opcional de migración desde `conceptoTurneable.color` a alcance global: `api/scripts/mapa-agenda-colores-migrar-concepto-turneable.ts`.
+- Script opcional de migración desde `conceptoTurneable.color` a la colección global: `api/scripts/mapa-agenda-colores-migrar-concepto-turneable.ts`.
 
 ## Referencias de implementación (API)
 

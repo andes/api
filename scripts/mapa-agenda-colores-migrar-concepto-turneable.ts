@@ -1,6 +1,6 @@
 /**
  * Migración M1 (plan mapa-agenda-colores): copia `color` de conceptos turneables
- * a documentos `mapa-agenda-colores` con alcance `global`. No modifica conceptoTurneable.
+ * a documentos globales de `mapa-agenda-colores`. No modifica conceptoTurneable.
  *
  * Uso (desde api/):
  *   npm run tsc
@@ -33,8 +33,7 @@ function isDryRun(): boolean {
 
 async function existeReglaGlobal(conceptId: string): Promise<boolean> {
     const found = await MapaAgendaColores.findOne({
-        'concepto.conceptId': conceptId,
-        alcance: 'global'
+        'concepto.conceptId': conceptId
     })
         .select('_id')
         .lean();
@@ -94,7 +93,6 @@ async function run(done: () => void) {
                 semanticTag: ct.semanticTag
             },
             color,
-            alcance: 'global' as const,
             activo: true
         };
 

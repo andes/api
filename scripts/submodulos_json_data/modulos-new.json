@@ -378,9 +378,7 @@
             {
                 "activo": true,
                 "permisos": [
-                    "tm:mapa-agenda-colores:global:write",
-                    "turnos:mapa-agenda-colores:organizacion:write",
-                    "turnos:mapa-agenda-colores:profesional:write"
+                    "tm:mapa-agenda-colores:global:write"
                 ],
                 "nombre": "Colores<br>mapa agendas",
                 "linkAcceso": "/tm/mapa-agenda-colores",

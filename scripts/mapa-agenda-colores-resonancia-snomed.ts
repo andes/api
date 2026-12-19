@@ -12,7 +12,7 @@
  * devuelto por el endpoint de children. Los conflictos quedan registrados en un
  * archivo aparte para revisión.
  *
- * Todos los documentos son `alcance: 'global'` (sin organización ni profesional).
+ * Todos los documentos son globales: un color por concepto SNOMED.
  *
  * Uso (desde api/):
  *   npm run tsc
@@ -229,7 +229,6 @@ async function conceptosConReglaGlobal(ids: string[]): Promise<Map<string, any>>
         return new Map();
     }
     const docs = await MapaAgendaColores.find({
-        alcance: 'global',
         'concepto.conceptId': { $in: ids }
     })
         .select('concepto.conceptId color activo')
@@ -316,7 +315,6 @@ async function run(done: () => void) {
                 semanticTag: c.semanticTag
             },
             color: c.color,
-            alcance: 'global' as const,
             activo: true
         }));
 

@@ -99,27 +99,6 @@ export default [
                     { key: 'darSobreturno', title: 'Dar sobreturno', type: 'boolean' },
 
                 ]
-            },
-            {
-                key: 'mapa-agenda-colores',
-                title: 'Colores del mapa de agendas',
-                comment: 'ABM de colores SNOMED por concepto en el mapa de citas',
-                child: [
-                    {
-                        key: 'organizacion',
-                        title: 'Nivel organización',
-                        child: [
-                            { key: 'write', title: 'Crear y editar colores de la organización', type: 'boolean' }
-                        ]
-                    },
-                    {
-                        key: 'profesional',
-                        title: 'Nivel profesional',
-                        child: [
-                            { key: 'write', title: 'Crear y editar colores del profesional (cualquiera en la org)', type: 'boolean' }
-                        ]
-                    }
-                ]
             }
         ]
     },
