@@ -85,13 +85,40 @@ describe('populatePrestaciones', () => {
         expect(agenda.sobreturnos[0].prestacion._id.toString()).toBe(idSobreturno.toString());
     });
 
-    it('no devuelve registros ni ejecución', async () => {
+    it('no devuelve registros de solicitud ni de ejecución', async () => {
         await insertarPrestacion(new Types.ObjectId(), ids.turnoAsignado, 'pendiente', new Date('2026-11-01T10:00:00Z'));
 
         const [agenda] = await populatePrestaciones([crearAgenda(ids)]);
 
         expect(agenda.bloques[0].turnos[0].prestacion.solicitud.registros).toBeUndefined();
-        expect(agenda.bloques[0].turnos[0].prestacion.ejecucion).toBeUndefined();
+        expect(agenda.bloques[0].turnos[0].prestacion.ejecucion?.registros).toBeUndefined();
+    });
+
+    it('incluye ejecución.fecha y solicitud.profesional sin registros', async () => {
+        const fechaEjecucion = new Date('2026-11-01T10:30:00Z');
+        await Prestacion.collection.insertMany([{
+            _id: new Types.ObjectId(),
+            inicio: 'agenda',
+            solicitud: {
+                fecha: fechaEjecucion,
+                turno: ids.turnoAsignado,
+                tipoPrestacion: { conceptId: '123', term: 'Consulta' },
+                profesional: { apellido: 'García', nombre: 'Luis' },
+            },
+            estadoActual: { tipo: 'ejecucion' },
+            ejecucion: {
+                fecha: fechaEjecucion,
+                registros: [{ concepto: { term: 'no debe viajar' } }],
+            },
+            createdAt: fechaEjecucion,
+        }]);
+
+        const [agenda] = await populatePrestaciones([crearAgenda(ids)]);
+        const prestacion = agenda.bloques[0].turnos[0].prestacion;
+
+        expect(prestacion.ejecucion.fecha).toEqual(fechaEjecucion);
+        expect(prestacion.ejecucion.registros).toBeUndefined();
+        expect(prestacion.solicitud.profesional).toEqual({ apellido: 'García', nombre: 'Luis' });
     });
 
     it('hace una sola consulta para todas las agendas', async () => {

@@ -16,6 +16,9 @@ export const PRESTACION_BASICA_PROJECTION = {
     'solicitud.turno': 1,
     'estadoActual.tipo': 1,
     'estadoActual.createdAt': 1,
+    'solicitud.profesional.nombre': 1,
+    'solicitud.profesional.apellido': 1,
+    'ejecucion.fecha': 1,
     createdAt: 1,
 };
 
