@@ -80,8 +80,10 @@ router.patch('/turno/agenda/:idAgenda', async (req, res, next) => {
         usuario.organizacion = (req as any).user.organizacion;
         const tipoTurno = (esHoy ? 'delDia' : 'programado');
         const fecha = new Date();
+        const horaInicioBody = req.body.horaInicio ? moment(req.body.horaInicio) : null;
+        const horaInicio = horaInicioBody?.isValid() ? horaInicioBody.toDate() : (agendaRes as any).horaInicio;
         const turno: any = {
-            horaInicio: (agendaRes as any).horaInicio,
+            horaInicio,
             estado: 'asignado',
             tipoTurno,
             nota: req.body.nota,
