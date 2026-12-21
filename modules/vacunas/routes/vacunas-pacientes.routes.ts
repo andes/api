@@ -1,8 +1,8 @@
 import { MongoQuery, ResourceBase } from '@andes/core';
 import { Auth } from '../../../auth/auth.class';
 import { PacienteCtr } from '../../../core-v2/mpi/paciente/paciente.routes';
-import { vacunas } from '../schemas/vacunas';
 import { VacunasPacientes } from '../schemas/vacunas-pacientes.schema';
+import { getVacunas } from '../controller/vacunas.controller';
 
 class VacunasPacientesResource extends ResourceBase {
     Model = VacunasPacientes;
@@ -29,74 +29,12 @@ class VacunasPacientesResource extends ResourceBase {
             return [];
         }
 
-        // En MPI un paciente puede estar vinculado a otros registros.
-        // Recolectamos todos los pacientes relacionados para buscar con sus documentos y sexos.
-        const pacientes: any[] = [];
-        const idsProcesados = new Set<string>();
-        const agregarPaciente = async (id: any) => {
-            if (!id) {
-                return;
-            }
-            const key = String(id);
-            if (idsProcesados.has(key)) {
-                return;
-            }
-            idsProcesados.add(key);
-            const paciente = await PacienteCtr.findById(id);
-            if (!paciente) {
-                return;
-            }
-            pacientes.push(paciente);
-            if (paciente.idPacientePrincipal) {
-                await agregarPaciente(paciente.idPacientePrincipal);
-            }
-            for (const ident of paciente.identificadores || []) {
-                if (ident?.entidad === 'ANDES' && ident?.valor) {
-                    await agregarPaciente(ident.valor);
-                }
-            }
-        };
-
-        if (data.paciente) {
-            await agregarPaciente(data.paciente);
-        }
-
-        const condiciones: any[] = [];
-        for (const paciente of pacientes) {
-            if (!paciente.documento) {
-                continue;
-            }
-            const cond: any = { documento: paciente.documento };
-            if (paciente.sexo) {
-                cond.sexo = paciente.sexo;
-            }
-            if (!condiciones.some(c => c.documento === cond.documento && c.sexo === cond.sexo)) {
-                condiciones.push(cond);
-            }
-        }
-
-        if (data.documento) {
-            const cond: any = { documento: data.documento };
-            if (data.sexo) {
-                cond.sexo = data.sexo;
-            }
-            if (!condiciones.some(c => c.documento === cond.documento && c.sexo === cond.sexo)) {
-                condiciones.push(cond);
-            }
-        }
-
-        if (!condiciones.length) {
+        const paciente = await PacienteCtr.findById(data.paciente);
+        if (!paciente) {
             return [];
         }
-
-        // La colección nomivac no tiene el id del paciente, solo documento y sexo.
-        const filtros: any = condiciones.length === 1 ? condiciones[0] : { $or: condiciones };
-        if (data.vacuna) {
-            filtros.codigo = data.vacuna;
-        }
-
-        const documentos = await vacunas.find(filtros).sort({ fechaAplicacion: -1 });
-        const aplicaciones = documentos.map((v: any) => ({
+        const vacunasPaciente = await getVacunas(paciente);
+        const aplicaciones = vacunasPaciente.map((v: any) => ({
             idPrestacion: undefined,
             fechaAplicacion: v.fechaAplicacion,
             vacuna: {
@@ -124,28 +62,17 @@ class VacunasPacientesResource extends ResourceBase {
             }
         }));
 
-        let pacienteResumen = pacientes[0];
-        if (pacienteResumen?.idPacientePrincipal) {
-            pacienteResumen = pacientes.find(p => String(p.id) === String(pacienteResumen.idPacientePrincipal)) || pacienteResumen;
-        }
-        if (!pacienteResumen) {
-            pacienteResumen = {
-                documento: data.documento,
-                sexo: data.sexo
-            };
-        }
-
         return [{
-            _id: pacienteResumen.id,
+            _id: paciente.id,
             paciente: {
-                id: pacienteResumen.id,
-                nombre: pacienteResumen.nombre,
-                apellido: pacienteResumen.apellido,
-                documento: pacienteResumen.documento,
-                fechaNacimiento: pacienteResumen.fechaNacimiento,
-                fechaFallecimiento: pacienteResumen.fechaFallecimiento,
-                estado: pacienteResumen.estado,
-                sexo: pacienteResumen.sexo
+                id: paciente.id,
+                nombre: paciente.nombre,
+                apellido: paciente.apellido,
+                documento: paciente.documento,
+                fechaNacimiento: paciente.fechaNacimiento,
+                fechaFallecimiento: paciente.fechaFallecimiento,
+                estado: paciente.estado,
+                sexo: paciente.sexo
             },
             aplicaciones,
             cantDosis: aplicaciones.length,
