@@ -6,6 +6,7 @@ import { Writable } from 'stream';
 import { Types } from 'mongoose';
 
 const mockPdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
+const mockInformeRupInforme = jest.fn().mockResolvedValue(mockPdf);
 const mockPrestacionFindOne = jest.fn();
 const mockPacienteFindById = jest.fn();
 const mockCdaFind = jest.fn();
@@ -72,7 +73,7 @@ jest.mock('../../rup/schemas/prestacion', () => ({
 jest.mock('../../descargas/informe-rup/informe-rup', () => ({
     InformeRUP: class {
         async informe() {
-            return Buffer.from(mockPdf);
+            return mockInformeRupInforme();
         }
     }
 }));
@@ -131,6 +132,16 @@ describe('exportHuds - armado del ZIP', () => {
         } finally {
             fs.unlinkSync(tmpFile);
         }
+    });
+
+    it('marca la exportación como error si falla un PDF', async () => {
+        mockInformeRupInforme.mockRejectedValueOnce(new Error('connect ETIMEDOUT'));
+        const peticion: any = await ExportHudsModel.findById('export-id');
+        peticion.status = 'pending';
+
+        await expect(createFile('export-id')).rejects.toThrow('connect ETIMEDOUT');
+
+        expect(peticion.status).toBe('error');
     });
 });
 
