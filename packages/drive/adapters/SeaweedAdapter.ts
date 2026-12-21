@@ -1,4 +1,5 @@
 import { IAdapter } from './IAdapter.interface';
+import { PassThrough } from 'stream';
 
 export class SeaweedAdapter implements IAdapter {
     public name = 'seaweed-adapter';
@@ -15,12 +16,15 @@ export class SeaweedAdapter implements IAdapter {
         });
     }
 
-    read(uuid: string): Promise<NodeJS.ReadStream> {
+    read(uuid: string): Promise<NodeJS.ReadableStream> {
         return new Promise((resolve, reject) => {
-            const stream = require('stream');
-            const input = new stream.PassThrough();
-            this.seaweedfs.read(uuid, input);
-            return resolve(input);
+            const input = new PassThrough();
+            // node-seaweedfs emite en el stream y también rechaza la promesa.
+            input.once('error', reject);
+            this.seaweedfs.read(uuid, input).then(() => {
+                input.removeListener('error', reject);
+                resolve(input);
+            }, reject);
         });
     }
 

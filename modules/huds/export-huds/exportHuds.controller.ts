@@ -197,6 +197,8 @@ async function buildExportFile(peticionExport: any) {
 
         archive.on('error', reject);
     });
+    // La escritura puede fallar antes de que termine la generación de PDFs.
+    stored.catch(() => undefined);
 
     archive.pipe(uploadStream);
 
@@ -205,6 +207,7 @@ async function buildExportFile(peticionExport: any) {
     const limit = pLimit(2);
 
     const getData = async () => {
+        let firstError: any;
         await Promise.all(
             prestaciones.map((prestacion: any) => limit(async () => {
                 try {
@@ -234,12 +237,17 @@ async function buildExportFile(peticionExport: any) {
                         objectLog,
                         error
                     );
+                    firstError = firstError || error;
                 }
             }))
         );
+        if (firstError) {
+            throw firstError;
+        }
     };
 
     const getCdas = async (excluye: string[]) => {
+        let firstError: any;
         await Promise.all(
             cdas.map((cda: any) => limit(async () => {
                 const conceptId = cda.metadata?.prestacion?.snomed?.conceptId;
@@ -278,6 +286,7 @@ async function buildExportFile(peticionExport: any) {
                             objectLog,
                             error
                         );
+                        firstError = firstError || error;
                     }
                     return;
                 }
@@ -329,10 +338,14 @@ async function buildExportFile(peticionExport: any) {
                             objectLog,
                             error
                         );
+                        firstError = firstError || error;
                     }
                 }
             }))
         );
+        if (firstError) {
+            throw firstError;
+        }
     };
 
     try {

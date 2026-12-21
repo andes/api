@@ -46,16 +46,11 @@ export class AdjuntarDocumentoComponent extends HTMLComponent {
 
     getImages() {
         return this.registro.valor.documentos
-            .filter(doc => mime.lookup(doc.ext).indexOf('image') > -1)
-            .map(documento => {
-                return new Promise(async (resolve, reject) => {
-                    if (documento.id) {
-                        const stream = await getArchivoAdjunto(documento.id);
-                        const img = await streamToJpegDataUri(stream, { maxWidth: 1024, quality: 40 });
-                        return resolve({ img, term: documento?.descripcion?.term });
-                    }
-                    return;
-                });
+            .filter(doc => doc.id && mime.lookup(doc.ext).indexOf('image') > -1)
+            .map(async documento => {
+                const stream = await getArchivoAdjunto(documento.id);
+                const img = await streamToJpegDataUri(stream, { maxWidth: 1024, quality: 40 });
+                return { img, term: documento?.descripcion?.term };
             });
     }
 

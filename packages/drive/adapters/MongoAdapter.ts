@@ -39,7 +39,7 @@ export class MongoAdapter implements IAdapter {
         });
     }
 
-    read(uuid: string): Promise<NodeJS.ReadStream> {
+    read(uuid: string): Promise<NodeJS.ReadableStream> {
         return new Promise((resolve, reject) => {
             const stream = this.gfs.openDownloadStream(
                 Types.ObjectId(uuid)

@@ -93,7 +93,7 @@ export async function fulfillPrestacion(prestacion, elementosRUPSet: ElementoRUP
 
     async function traverseRegistros(registros, rootElemento: IElementoRUPDocExt) {
         for (const registro of registros) {
-            const requerido = rootElemento.requeridosMap[registro.concepto.conceptId];
+            const requerido = rootElemento?.requeridosMap[registro.concepto.conceptId];
             if (registro.elementoRUP) {
                 registro.elementoRUPObject = elementosRUPSet.getByID(registro.elementoRUP);
             } else {

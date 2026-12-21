@@ -29,7 +29,7 @@ export class FileAdapter implements IAdapter {
         });
     }
 
-    read(uuid: string): Promise<NodeJS.ReadStream> {
+    read(uuid: string): Promise<NodeJS.ReadableStream> {
         return new Promise((resolve, reject) => {
             const p = this.folderName(uuid);
             const reader = fs.createReadStream(p);
