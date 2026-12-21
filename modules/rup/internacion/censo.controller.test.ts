@@ -434,8 +434,9 @@ test('Censo diario - informeIngreso.esCensable persiste y se refleja en el censo
     expect(guardado.informeIngreso.esCensable).toBe(false);
 
     const resultadoSinCensar = await CensoController.censoDiario({ organizacion, timestamp: moment().toDate(), unidadOrganizativa });
-    expect(resultadoSinCensar.censo.existenciaALas24).toBe(1);
+    expect(resultadoSinCensar.censo.existenciaALas24).toBe(0);
     expect(resultadoSinCensar.censo.disponibles).toBe(1);
+    expect(Object.keys(resultadoSinCensar.pacientes).length).toBe(0);
 
     await InformeEstadistica.updateOne({ _id: internacion._id }, { $set: { 'informeIngreso.esCensable': true } });
 
@@ -445,6 +446,71 @@ test('Censo diario - informeIngreso.esCensable persiste y se refleja en el censo
     const resultadoCensable = await CensoController.censoDiario({ organizacion, timestamp: moment().toDate(), unidadOrganizativa });
     expect(resultadoCensable.censo.existenciaALas24).toBe(1);
     expect(resultadoCensable.censo.disponibles).toBe(1);
+    expect(Object.keys(resultadoCensable.pacientes).length).toBe(1);
+});
+
+test('Censo diario - cama no censable requiere flag esCensable=true', async () => {
+    const InformeEstadistico: any = new InformeEstadistica(
+        createInternacionInforme(cama.organizacion, cama.unidadOrganizativa)
+    );
+    InformeEstadistico.informeIngreso.fechaIngreso = moment().subtract(1, 'd').toDate();
+    InformeEstadistico.informeIngreso.esCensable = undefined;
+    Auth.audit(InformeEstadistico, ({ user: {} }) as any);
+    const internacion = await InformeEstadistico.save();
+
+    const estadoOcupado = {
+        ...estadoOcupada(
+            moment().subtract(1, 'd').toDate(),
+            internacion._id,
+            cama.unidadOrganizativaOriginal
+        ),
+        esCensable: false
+    };
+
+    await CamasEstadosController.store(
+        { organizacion, ambito, capa, cama: idCama },
+        estadoOcupado,
+        REQMock
+    );
+
+    const resultadoSinFlag = await CensoController.censoDiario({ organizacion, timestamp: moment().toDate(), unidadOrganizativa });
+    expect(resultadoSinFlag.censo.existenciaALas24).toBe(0);
+    expect(resultadoSinFlag.censo.disponibles).toBe(0);
+    expect(Object.keys(resultadoSinFlag.pacientes).length).toBe(0);
+
+    await InformeEstadistica.updateOne({ _id: internacion._id }, { $set: { 'informeIngreso.esCensable': true } });
+
+    const resultadoConFlag = await CensoController.censoDiario({ organizacion, timestamp: moment().toDate(), unidadOrganizativa });
+    expect(resultadoConFlag.censo.existenciaALas24).toBe(1);
+    expect(resultadoConFlag.censo.disponibles).toBe(0);
+    expect(Object.keys(resultadoConFlag.pacientes).length).toBe(1);
+});
+
+test('Censo diario - capa medica respeta esCensable=false en la prestacion', async () => {
+    await Organizacion.updateOne({ _id: organizacion }, { $set: { usaEstadisticaV2: true } });
+
+    const prestacion: any = new Prestacion(createInternacionPrestacion(cama.organizacion));
+    prestacion.ejecucion.registros[0].esCensable = false;
+    Auth.audit(prestacion, REQMock);
+    await prestacion.save();
+
+    const resumen: any = new InternacionResumen({
+        organizacion: { id: cama.organizacion._id, nombre: cama.organizacion.nombre },
+        idPrestacion: prestacion._id
+    });
+    Auth.audit(resumen, REQMock);
+    await resumen.save();
+
+    await CamasEstadosController.store(
+        { organizacion, ambito, capa: 'medica', cama: idCama },
+        estadoOcupada(moment().subtract(1, 'd').toDate(), resumen._id, cama.unidadOrganizativaOriginal),
+        REQMock
+    );
+
+    const resultado = await CensoController.censoDiario({ organizacion, timestamp: moment().toDate(), unidadOrganizativa });
+    expect(resultado.censo.existenciaALas24).toBe(0);
+    expect(resultado.censo.disponibles).toBe(1);
+    expect(Object.keys(resultado.pacientes).length).toBe(0);
 });
 
 test('Censo diario - Paciente ingresa y tiene alta', async () => {

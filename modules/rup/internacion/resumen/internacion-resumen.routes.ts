@@ -34,6 +34,15 @@ class InternacionResumenController extends ResourceBase<IInternacionResumenDoc> 
         return { deletedAt: { $exists: false } };
     }
 
+    async create(dto: any, req: any) {
+        if (dto?.idInformeEstadistica) {
+            dto._id = dto.idInformeEstadistica;
+        } else if (dto?._id) {
+            dto.idInformeEstadistica = dto._id;
+        }
+        return super.create(dto, req);
+    }
+
     async populate(data: IInternacionResumen) {
         const registros = data.ingreso?.registros || [];
         const concepto = deepSearch(registros);

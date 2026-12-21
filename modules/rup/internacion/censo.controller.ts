@@ -126,6 +126,16 @@ function eliminarPeriodoEnEgreso(fechaEgreso, periodosCensables) {
 }
 
 
+function getFlagCensableInternacion(datosInternacion: any, capa: string) {
+    if (!datosInternacion) {
+        return undefined;
+    }
+    if (capa === 'estadistica') {
+        return datosInternacion.informeIngreso?.esCensable;
+    }
+    return datosInternacion.ejecucion?.registros?.[0]?.esCensable;
+}
+
 async function realizarConteo(internaciones, unidadOrganizativa, timestampStart, timestampEnd, capa) {
     let prestaciones;
     let informes;
@@ -253,6 +263,18 @@ async function realizarConteo(internaciones, unidadOrganizativa, timestampStart,
         if (!datosInternacion) {
             return;
         }
+
+        const camaCensable = Boolean(ultimoMovimiento.esCensable);
+        const flagCensable = getFlagCensableInternacion(datosInternacion, capa);
+
+        if (camaCensable) {
+            if (flagCensable === false) {
+                return;
+            }
+        } else if (flagCensable !== true) {
+            return;
+        }
+
         const esPaseA = dataInternaciones[idInter]['esPaseA'];
         const informesInternacion = dataInternaciones[idInter]['informesInternacion'];
         const fechaIngreso = informesInternacion?.informeIngreso?.fechaIngreso || null;

@@ -12,6 +12,8 @@ import { createInternacionPrestacion, estadoOcupada } from './test-utils';
 import { getFakeRequest, setupUpMongo } from '@andes/unit-test';
 import { Organizacion } from '../../../core/tm/schemas/organizacion';
 import { InformeEstadistica } from './informe-estadistica.schema';
+import { InternacionResumen } from './resumen/internacion-resumen.schema';
+import { InternacionResumenCtr } from './resumen/internacion-resumen.routes';
 const ambito = 'internacion';
 const capa = 'medica';
 let cama: any;
@@ -83,6 +85,7 @@ describe('Internacion - camas', () => {
         await CamaEstados.remove({});
         await Estados.remove({});
         await InformeEstadistica.remove({});
+        await InternacionResumen.remove({});
         await Organizacion.remove({});
 
         const newOrganizacion = new Organizacion({
@@ -228,9 +231,6 @@ describe('Internacion - camas', () => {
     });
 
     test('Cama - Lista Espera con Cama Ocupada', async () => {
-        const nuevoOcupado = estadoOcupada(new Date());
-        await CamasEstadosController.store({ organizacion: organizacion._id, ambito, capa: 'estadistica', cama: String(cama._id) }, nuevoOcupado, REQMock);
-
         const nuevoInforme: any = new InformeEstadistica({
             organizacion: {
                 _id: cama.organizacion._id,
@@ -259,8 +259,38 @@ describe('Internacion - camas', () => {
         Auth.audit(nuevoInforme, ({ user: {} }) as any);
         await nuevoInforme.save();
 
+        const nuevoOcupado = estadoOcupada(
+            new Date(),
+            nuevoInforme._id,
+            cama.unidadOrganizativaOriginal
+        );
+        await CamasEstadosController.store({ organizacion: organizacion._id, ambito, capa: 'estadistica', cama: String(cama._id) }, nuevoOcupado, REQMock);
+
         const listaEsp = await listaEspera({ fecha: null, organizacion: cama.organizacion, ambito, capa: 'estadistica' });
-        expect(listaEsp.length).toBe(1);
+        expect(listaEsp.length).toBe(0);
+    });
+
+    test('InternacionResumen - usa el _id del informe estadistico', async () => {
+        const idInforme = Types.ObjectId();
+        const resumen: any = await InternacionResumenCtr.create({
+            idInformeEstadistica: idInforme,
+            ambito: 'internacion',
+            paciente: {
+                id: Types.ObjectId('5bf7f2b3beee2831326e6c4c'),
+                nombre: 'HERMINIA',
+                apellido: 'URRA',
+                documento: '2305918',
+                sexo: 'femenino'
+            },
+            organizacion: {
+                id: organizacion._id,
+                nombre: organizacion.nombre
+            },
+            fechaIngreso: moment().subtract(1, 'd').toDate()
+        } as any, REQMock as any);
+
+        expect(resumen._id.toString()).toBe(idInforme.toString());
+        expect(resumen.idInformeEstadistica.toString()).toBe(idInforme.toString());
     });
 
     test('update fecha de un estado', async () => {

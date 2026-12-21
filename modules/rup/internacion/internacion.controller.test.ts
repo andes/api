@@ -12,9 +12,10 @@ import { SalaComunMovimientos } from './sala-comun/sala-comun-movimientos.schema
 import { ingresarPaciente } from './sala-comun/sala-comun.controller';
 import { SalaComunCtr } from './sala-comun/sala-comun.routes';
 import { SalaComun, SalaComunSnapshot } from './sala-comun/sala-comun.schema';
-import { createPaciente, createUnidadOrganizativa } from './test-utils';
+import { createInternacionPrestacion, createPaciente, createUnidadOrganizativa } from './test-utils';
 import { Organizacion } from '../../../core/tm/schemas/organizacion';
 import { InformeEstadistica } from './informe-estadistica.schema';
+import { Prestacion } from '../schemas/prestacion';
 const REQMock = getFakeRequest();
 
 jest.setTimeout(60000);
@@ -33,6 +34,7 @@ beforeEach(async () => {
     await Camas.remove({});
     await CamaEstados.remove({});
     await InformeEstadistica.remove({});
+    await Prestacion.remove({});
     await SalaComun.remove({});
     await SalaComunSnapshot.remove({});
     await SalaComunMovimientos.remove({});
@@ -229,6 +231,25 @@ describe('Internacion - Controller', () => {
         );
         const historialInternacion = await InternacionController.obtenerHistorialInternacion(organizacion.id, capa, internacion.id, moment().subtract(4, 'month').toDate(), moment().toDate());
         expect(historialInternacion.length).toBe(2);
+    });
+
+    test('obtenerPrestaciones devuelve Prestacion para capas no estadisticas', async () => {
+        const nuevaPrestacion: any = new Prestacion(createInternacionPrestacion(organizacion));
+        Auth.audit(nuevaPrestacion, REQMock);
+        await nuevaPrestacion.save();
+
+        const resultado: any = await InternacionController.obtenerPrestaciones(organizacion.id, {});
+        expect(resultado.length).toBe(1);
+        expect(resultado[0].solicitud.ambitoOrigen).toBe('internacion');
+        expect(Array.isArray(resultado[0].ejecucion.registros)).toBe(true);
+        expect(resultado[0].informeIngreso).toBeUndefined();
+    });
+
+    test('obtenerInformeEstadistica devuelve informes del nuevo esquema', async () => {
+        const resultado: any = await InternacionController.obtenerInformeEstadistica(organizacion.id, {});
+        expect(resultado.length).toBe(1);
+        expect(resultado[0].informeIngreso).toBeDefined();
+        expect(resultado[0].ejecucion).toBeUndefined();
     });
 });
 

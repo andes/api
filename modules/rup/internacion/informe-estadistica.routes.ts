@@ -35,6 +35,14 @@ class InformeEstadisticaResource extends ResourceBase {
         },
         search: ['informeIngreso.nroCarpeta', 'paciente.apellido', 'paciente.nombre']
     };
+
+    async populate(dto: any) {
+        const asociado = dto?.informeIngreso?.asociado;
+        if (asociado && typeof asociado === 'object') {
+            dto.informeIngreso.asociado = asociado.nombre || asociado.id || null;
+        }
+        return dto;
+    }
 }
 
 export const InformeEstadisticaCtr = new InformeEstadisticaResource({});

@@ -5,6 +5,7 @@ import { Auth } from '../auth/auth.class';
 import { userScheduler } from '../config.private';
 import { Prestacion } from '../modules/rup/schemas/prestacion';
 import { InformeEstadistica } from '../modules/rup/internacion/informe-estadistica.schema';
+import { InternacionResumen } from '../modules/rup/internacion/resumen/internacion-resumen.schema';
 import * as CamasEstadosController from '../modules/rup/internacion/cama-estados.controller';
 import { Organizacion } from '../core/tm/schemas/organizacion';
 
@@ -18,12 +19,13 @@ import { Organizacion } from '../core/tm/schemas/organizacion';
  *   [3] fechaDesde  - YYYY-MM-DD  (default: hace 30 días)
  *   [4] fechaHasta  - YYYY-MM-DD  (default: hoy fin de día)
  *   [5] organizacion - ObjectId   (opcional, filtra por solicitud.organizacion.id)
+ *   --dry-run       - valida y muestra el resumen sin escribir en la base
  *
  * El filtro de rango de fechas se aplica sobre `ejecucion.fecha` para cubrir
  * todas las prestaciones independientemente de si tienen informeIngreso o no.
  *
  * Ejemplo de uso:
- *   node jobs/manual.js scripts/MigracionInternacionInfEstadistico 2024-01-01 2024-01-31 59380153db8e90fe4602ec02
+ *   node jobs/manual.js scripts/MigracionInternacionInfEstadistico 2024-01-01 2024-01-31 59380153db8e90fe4602ec02 --dry-run
  */
 
 const orgCache: Record<string, any> = {};
@@ -54,10 +56,67 @@ async function resolveOrganizacion(prestacion: any) {
     };
 }
 
+function normalizarFecha(value: any): Date {
+    if (!value) {
+        return undefined;
+    }
+    const date = value instanceof Date ? value : moment(value).toDate();
+    return !isNaN(date.getTime()) ? date : undefined;
+}
+
+function normalizarTexto(value: any): string {
+    if (value === null || value === undefined || value === '') {
+        return undefined;
+    }
+    if (typeof value === 'string') {
+        return value;
+    }
+    if (typeof value === 'object') {
+        return normalizarTexto(value.nombre || value.id || value._id);
+    }
+    return String(value);
+}
+
+function normalizarEdad(value: any): string {
+    if (value === null || value === undefined || value === '') {
+        return undefined;
+    }
+    if (typeof value === 'string') {
+        return value;
+    }
+    if (typeof value === 'object') {
+        if (value.valor !== undefined && value.unidad !== undefined) {
+            return `${value.valor} ${value.unidad}`.trim();
+        }
+        return normalizarTexto(value);
+    }
+    return String(value);
+}
+
+function mapObraSocial(obraSocial: any) {
+    if (!obraSocial) {
+        return undefined;
+    }
+    const osId = obraSocial.id || obraSocial._id;
+    const result: any = {
+        codigoPuco: obraSocial.codigoPuco ?? obraSocial.codigoFinanciador,
+        nombre: obraSocial.nombre,
+        financiador: obraSocial.financiador,
+        prepaga: obraSocial.prepaga,
+        idObraSocial: obraSocial.idObraSocial,
+        numeroAfiliado: obraSocial.numeroAfiliado
+    };
+    if (osId && mongoose.Types.ObjectId.isValid(osId)) {
+        result.id = mongoose.Types.ObjectId(osId);
+    }
+    return result;
+}
+
 async function run(done) {
-    const fechaDesdeStr = process.argv[3];
-    const fechaHastaStr = process.argv[4];
-    const organizacionStr = process.argv[5];
+    const args = process.argv.slice(3).filter(arg => arg !== '');
+    const dryRun = args.includes('--dry-run');
+    const positionalArgs = args.filter(arg => !arg.startsWith('--'));
+    const [fechaDesdeStr, fechaHastaStr, organizacionStr] = positionalArgs;
 
     // ---------- Flexible date parsing ----------
     // acepta YYYY-MM-DD o un año (YYYY). Si solo se proporciona un año, se mapea
@@ -100,6 +159,7 @@ async function run(done) {
     console.log('========================================');
     console.log(`Rango        : ${start.format('YYYY-MM-DD')} → ${end.format('YYYY-MM-DD')}`);
     console.log(`Organización : ${organizacionStr || '(todas)'}`);
+    console.log(`Modo         : ${dryRun ? 'DRY-RUN (sin escribir cambios)' : 'REAL'}`);
     console.log('\n');
 
     // ── Query principal ──────────────────────────────────────────────────────
@@ -115,15 +175,45 @@ async function run(done) {
         'estadoActual.tipo': { $in: ['ejecucion', 'validada', 'anulada'] }
     };
 
-    if (organizacionStr) {
-        if (!mongoose.Types.ObjectId.isValid(organizacionStr)) {
-            console.error('Error: El ID de organización no es un ObjectId válido.');
-            return done();
-        }
-        query['solicitud.organizacion.id'] = mongoose.Types.ObjectId(organizacionStr);
-    }
-
     try {
+        const organizacionesV2 = await Organizacion.find(
+            { usaEstadisticaV2: true },
+            { _id: 1 }
+        ).lean();
+        const idsOrganizacionesV2 = organizacionesV2.map(org => org._id);
+
+        if (organizacionStr) {
+            if (!mongoose.Types.ObjectId.isValid(organizacionStr)) {
+                console.error('Error: El ID de organización no es un ObjectId válido.');
+                return done();
+            }
+            if (idsOrganizacionesV2.some(id => String(id) === String(organizacionStr))) {
+                console.error('Error: la organización seleccionada usa usaEstadisticaV2=true y no debe migrarse a internacionFormEstadistica.');
+                return done();
+            }
+            query['solicitud.organizacion.id'] = mongoose.Types.ObjectId(organizacionStr);
+        } else if (idsOrganizacionesV2.length) {
+            query['solicitud.organizacion.id'] = { $nin: idsOrganizacionesV2 };
+        }
+
+        const totalOmitidasV2 = idsOrganizacionesV2.length
+            ? await Prestacion.countDocuments({
+                'solicitud.ambitoOrigen': 'internacion',
+                'solicitud.tipoPrestacion.conceptId': '32485007',
+                'ejecucion.fecha': {
+                    $gte: start.toDate(),
+                    $lte: end.toDate()
+                },
+                'estadoActual.tipo': { $in: ['ejecucion', 'validada', 'anulada'] },
+                'solicitud.organizacion.id': { $in: idsOrganizacionesV2 }
+            })
+            : 0;
+
+        if (idsOrganizacionesV2.length) {
+            console.log(`Organizaciones omitidas por usaEstadisticaV2: ${idsOrganizacionesV2.length}`);
+            console.log(`Prestaciones omitidas por usaEstadisticaV2: ${totalOmitidasV2}`);
+        }
+
         const totalEstimado = await Prestacion.countDocuments(query);
         console.log(`Total de prestaciones a procesar: ${totalEstimado}\n`);
 
@@ -132,6 +222,8 @@ async function run(done) {
         let totalCount = 0;
         let successCount = 0;
         let errorCount = 0;
+        let resumenesCreados = 0;
+        let resumenesOmitidos = 0;
         const processedIds: string[] = [];
         const errorIds: string[] = [];
 
@@ -163,6 +255,11 @@ async function run(done) {
                     fechaIngreso: rawIngreso?.fechaIngreso
                         ? new Date(rawIngreso.fechaIngreso)
                         : fechaIngresoFallback,
+                    esCensable: ingresoRegistro?.esCensable,
+                    horaNacimiento: normalizarFecha(rawIngreso?.horaNacimiento),
+                    edadAlIngreso: normalizarEdad(rawIngreso?.edadAlIngreso),
+                    asociado: normalizarTexto(rawIngreso?.asociado),
+                    financiador: normalizarTexto(rawIngreso?.financiador),
                     especialidades: rawIngreso?.especialidades,
                     nroCarpeta: rawIngreso?.nroCarpeta,
                     motivo: rawIngreso?.motivo,
@@ -191,7 +288,7 @@ async function run(done) {
                     } else {
                         const orgOrigen = rawIngreso.origen.organizacionOrigen;
                         mappedInformeIngreso.origen = {
-                            tipo: rawIngreso.origen.tipo,
+                            tipo: normalizarTexto(rawIngreso.origen.tipo),
                             organizacionOrigen: orgOrigen
                                 ? (typeof orgOrigen === 'string' ? { nombre: orgOrigen } : orgOrigen)
                                 : undefined,
@@ -239,43 +336,22 @@ async function run(done) {
                 }
 
                 // Cobertura / Obra Social
-                if (rawIngreso?.cobertura) {
-                    mappedInformeIngreso.cobertura = {
-                        tipo: rawIngreso.cobertura.tipo || rawIngreso.cobertura.nombre,
-                        obraSocial: rawIngreso.cobertura.obraSocial ? {
-                            id: mongoose.Types.ObjectId.isValid(
-                                rawIngreso.cobertura.obraSocial.id || rawIngreso.cobertura.obraSocial._id
-                            )
-                                ? mongoose.Types.ObjectId(
-                                    rawIngreso.cobertura.obraSocial.id || rawIngreso.cobertura.obraSocial._id
-                                )
-                                : undefined,
-                            nombre: rawIngreso.cobertura.obraSocial.nombre,
-                            codigoPuco: rawIngreso.cobertura.obraSocial.codigoPuco
-                                || rawIngreso.cobertura.obraSocial.codigoFinanciador,
-                            numeroAfiliado: rawIngreso.cobertura.obraSocial.numeroAfiliado
-                        } : undefined
-                    };
-                } else if (rawIngreso?.obraSocial) {
-                    const osId = rawIngreso.obraSocial.id || rawIngreso.obraSocial._id;
-                    mappedInformeIngreso.cobertura = {
-                        tipo: rawIngreso.asociado || undefined,
-                        obraSocial: {
-                            id: (osId && mongoose.Types.ObjectId.isValid(osId))
-                                ? mongoose.Types.ObjectId(osId)
-                                : undefined,
-                            nombre: rawIngreso.obraSocial.nombre,
-                            codigoPuco: rawIngreso.obraSocial.codigoPuco
-                                || rawIngreso.obraSocial.codigoFinanciador,
-                            financiador: rawIngreso.obraSocial.financiador || undefined,
-                            numeroAfiliado: rawIngreso.obraSocial.numeroAfiliado
-                        }
-                    };
-                } else if (rawIngreso?.asociado) {
-                    // Solo tiene 'asociado' (tipo de cobertura) sin datos de obra social
-                    mappedInformeIngreso.cobertura = {
-                        tipo: rawIngreso.asociado
-                    };
+                const coberturaSource = rawIngreso?.cobertura;
+                const obraSocialSource = coberturaSource?.obraSocial || rawIngreso?.obraSocial;
+                const asociadoTexto = normalizarTexto(rawIngreso?.asociado);
+                if (coberturaSource || obraSocialSource || asociadoTexto) {
+                    const cobertura: any = {};
+                    const tipoCobertura = normalizarTexto(
+                        coberturaSource?.tipo || coberturaSource?.nombre || asociadoTexto
+                    );
+                    if (tipoCobertura) {
+                        cobertura.tipo = tipoCobertura;
+                    }
+                    const obraSocial = mapObraSocial(obraSocialSource);
+                    if (obraSocial) {
+                        cobertura.obraSocial = obraSocial;
+                    }
+                    mappedInformeIngreso.cobertura = cobertura;
                 }
 
                 const informeIngreso = mappedInformeIngreso;
@@ -311,40 +387,58 @@ async function run(done) {
                         ? sourceEgreso.procedimientosQuirurgicos
                         : []).filter((pq: any) => !!pq).map(
                         (pq: any) => ({
-                            fecha: pq.fecha ? new Date(pq.fecha) : undefined,
+                            fecha: normalizarFecha(pq.fecha),
                             procedimiento: pq.procedimiento ? {
                                 codigo: pq.procedimiento.codigo,
-                                nombre: pq.procedimiento.nombre,
+                                nombre: pq.procedimiento.nombre || pq.procedimiento.nom,
                                 capitulo: pq.procedimiento.capitulo
                             } : undefined
                         })
                     );
 
                     let mappedTipoEgreso = null;
-                    if (sourceEgreso.tipoEgreso) {
-                        if (typeof sourceEgreso.tipoEgreso === 'string') {
-                            mappedTipoEgreso = {
-                                id: sourceEgreso.tipoEgreso,
-                                nombre: sourceEgreso.tipoEgreso
-                            };
-                        } else {
-                            const destOrg = sourceEgreso.tipoEgreso.OrganizacionDestino
-                                || sourceEgreso.tipoEgreso.organizacionDestino;
-                            mappedTipoEgreso = {
-                                id: sourceEgreso.tipoEgreso.id,
-                                nombre: sourceEgreso.tipoEgreso.nombre,
-                                OrganizacionDestino: typeof destOrg === 'string'
-                                    ? { nombre: destOrg }
-                                    : destOrg,
-                                otraOrganizacion: sourceEgreso.tipoEgreso.otraOrganizacion
-                            };
+                    const tipoEgresoSrc = sourceEgreso.tipoEgreso;
+                    const destOrg = tipoEgresoSrc && typeof tipoEgresoSrc === 'object'
+                        ? (tipoEgresoSrc.OrganizacionDestino
+                            || tipoEgresoSrc.organizacionDestino
+                            || sourceEgreso.UnidadOrganizativaDestino)
+                        : sourceEgreso.UnidadOrganizativaDestino;
+
+                    if (tipoEgresoSrc || destOrg || sourceEgreso.otraOrganizacion) {
+                        const tipoObj = typeof tipoEgresoSrc === 'string'
+                            ? { id: tipoEgresoSrc, nombre: tipoEgresoSrc }
+                            : (tipoEgresoSrc || {});
+
+                        let organizacionDestino: any;
+                        let otraOrganizacion = normalizarTexto(tipoObj.otraOrganizacion)
+                            || normalizarTexto(sourceEgreso.otraOrganizacion);
+
+                        if (destOrg) {
+                            if (typeof destOrg === 'string') {
+                                otraOrganizacion = otraOrganizacion || destOrg;
+                            } else {
+                                const destId = destOrg._id || destOrg.id;
+                                if (destId && mongoose.Types.ObjectId.isValid(destId)) {
+                                    organizacionDestino = {
+                                        _id: mongoose.Types.ObjectId(destId),
+                                        nombre: destOrg.nombre
+                                    };
+                                } else if (destOrg.nombre) {
+                                    otraOrganizacion = otraOrganizacion || destOrg.nombre;
+                                }
+                            }
                         }
+
+                        mappedTipoEgreso = {
+                            id: tipoObj.id || tipoObj.nombre,
+                            nombre: tipoObj.nombre || tipoObj.id,
+                            OrganizacionDestino: organizacionDestino,
+                            otraOrganizacion
+                        };
                     }
 
                     informeEgreso = {
-                        fechaEgreso: sourceEgreso.fechaEgreso
-                            ? new Date(sourceEgreso.fechaEgreso)
-                            : undefined,
+                        fechaEgreso: normalizarFecha(sourceEgreso.fechaEgreso),
                         nacimientos: sourceEgreso.nacimientos,
                         procedimientosQuirurgicos: mappedProcedimientos,
                         causaExterna: sourceEgreso.causaExterna ? {
@@ -370,11 +464,15 @@ async function run(done) {
                             ),
                             diasEstadaOtrasCircunstancias:
                                 sourceEgreso.diagnosticos?.diasEstadaOtrasCircunstancias
-                                || sourceEgreso.diasEstadaOtrasCircunstancias,
+                                ?? sourceEgreso.diasEstadaOtrasCircunstancias,
                             diasDePermisoDeSalida:
                                 sourceEgreso.diagnosticos?.diasDePermisoDeSalida
-                                || sourceEgreso.diasDePermisoDeSalida
-                        }
+                                ?? sourceEgreso.diasDePermisoDeSalida
+                        },
+                        terminacionEmbarazo: normalizarFecha(sourceEgreso.terminacionEmbarazo),
+                        edadGestacional: sourceEgreso.edadGestacional,
+                        paridad: sourceEgreso.paridad,
+                        tipoParto: sourceEgreso.tipoParto
                     };
                 }
 
@@ -436,8 +534,17 @@ async function run(done) {
                 }));
 
                 // ── 5. Períodos Censables ─────────────────────────────────────────
-                const periodosCensables = prestacion.periodosCensables?.length
+                const periodosRaw = Array.isArray(prestacion.periodosCensables)
                     ? prestacion.periodosCensables
+                    : [];
+                const periodosNormalizados = periodosRaw
+                    .map((periodo: any) => ({
+                        desde: normalizarFecha(periodo?.desde) || new Date(informeIngreso.fechaIngreso),
+                        hasta: periodo?.hasta ? normalizarFecha(periodo.hasta) : null
+                    }));
+
+                const periodosCensables = periodosNormalizados.length
+                    ? periodosNormalizados
                     : [{
                         desde: new Date(informeIngreso.fechaIngreso),
                         hasta: informeEgreso?.fechaEgreso
@@ -448,27 +555,52 @@ async function run(done) {
                 // ── 6. Estados ────────────────────────────────────────────────────
                 const tiposValidos = ['anulada', 'ejecucion', 'validada'];
 
+                const mapEstado = (e: any) => {
+                    const fecha = normalizarFecha(e?.fecha) || normalizarFecha(e?.createdAt) || new Date();
+                    const mapped: any = {
+                        tipo: e?.tipo,
+                        fecha
+                    };
+                    const createdAt = normalizarFecha(e?.createdAt);
+                    if (createdAt) {
+                        mapped.createdAt = createdAt;
+                    }
+                    if (e?.createdBy) {
+                        mapped.createdBy = e.createdBy;
+                    }
+                    const updatedAt = normalizarFecha(e?.updatedAt);
+                    if (updatedAt) {
+                        mapped.updatedAt = updatedAt;
+                    }
+                    if (e?.updatedBy) {
+                        mapped.updatedBy = e.updatedBy;
+                    }
+                    return mapped;
+                };
+
                 const estados = (prestacion.estados || [])
                     .filter(e => tiposValidos.includes(e.tipo))
-                    .map(e => ({
-                        tipo: e.tipo,
-                        fecha: e.fecha || e.createdAt || new Date()
-                    }));
+                    .map(mapEstado);
+
+                const estadoActualSource = prestacion.estadoActual
+                    || (prestacion.estados?.length ? prestacion.estados[prestacion.estados.length - 1] : {});
+                const tipoEstadoActual = tiposValidos.includes(estadoActualSource?.tipo)
+                    ? estadoActualSource.tipo
+                    : 'ejecucion';
 
                 if (estados.length === 0) {
-                    estados.push({
-                        tipo: tiposValidos.includes(prestacion.estadoActual?.tipo)
-                            ? prestacion.estadoActual.tipo
-                            : 'ejecucion',
-                        fecha: new Date(informeIngreso.fechaIngreso)
-                    });
+                    estados.push(mapEstado({
+                        ...estadoActualSource,
+                        tipo: tipoEstadoActual,
+                        fecha: estadoActualSource?.fecha || estadoActualSource?.createdAt || informeIngreso.fechaIngreso
+                    }));
                 }
 
-                const estadoActual = {
-                    tipo: tiposValidos.includes(prestacion.estadoActual?.tipo)
-                        ? prestacion.estadoActual.tipo
-                        : 'ejecucion'
-                };
+                const estadoActual = mapEstado({
+                    ...estadoActualSource,
+                    tipo: tipoEstadoActual,
+                    fecha: estadoActualSource?.fecha || estadoActualSource?.createdAt || informeIngreso.fechaIngreso
+                });
 
                 // ── 7. Guardar en InformeEstadistica ──────────────────────────────
                 // La Prestacion original se conserva (mismo _id). El PDF prioriza
@@ -489,13 +621,85 @@ async function run(done) {
                 Auth.audit(nuevoInforme, userScheduler as any);
 
                 // Upsert: guarda sin borrar antes (evita pérdida de datos si falla el save)
-                const datosInforme = nuevoInforme.toObject();
+                const datosInforme: any = nuevoInforme.toObject();
                 delete datosInforme._id;
-                await InformeEstadistica.updateOne(
-                    { _id: prestacion._id },
-                    { $set: datosInforme },
-                    { upsert: true, runValidators: true, setDefaultsOnInsert: true }
-                );
+                datosInforme.createdAt = normalizarFecha(prestacion.createdAt) || new Date();
+                if (prestacion.createdBy) {
+                    datosInforme.createdBy = prestacion.createdBy;
+                }
+                const updatedAtPrestacion = normalizarFecha(prestacion.updatedAt);
+                if (updatedAtPrestacion) {
+                    datosInforme.updatedAt = updatedAtPrestacion;
+                }
+                if (prestacion.updatedBy) {
+                    datosInforme.updatedBy = prestacion.updatedBy;
+                }
+
+                if (dryRun) {
+                    const validationError = nuevoInforme.validateSync();
+                    if (validationError) {
+                        throw validationError;
+                    }
+                } else {
+                    await InformeEstadistica.updateOne(
+                        { _id: prestacion._id },
+                        { $set: datosInforme },
+                        { upsert: true, runValidators: true, setDefaultsOnInsert: true }
+                    );
+                }
+
+                // El resumen debe compartir el _id del informe estadístico para que
+                // CamaEstados.idInternacion y el informe apunten a la misma internación.
+                const resumenExistente = await InternacionResumen.findOne(
+                    {
+                        $or: [
+                            { _id: prestacion._id },
+                            { idInformeEstadistica: prestacion._id },
+                            { idPrestacion: prestacion._id }
+                        ]
+                    },
+                    { _id: 1 }
+                ).lean();
+
+                if (resumenExistente) {
+                    resumenesOmitidos++;
+                } else {
+                    const datosResumen: any = {
+                        ambito: 'internacion',
+                        paciente: prestacion.paciente,
+                        organizacion: {
+                            id: organizacion?._id || organizacion?.id,
+                            nombre: organizacion?.nombre
+                        },
+                        fechaIngreso: informeIngreso.fechaIngreso,
+                        idInformeEstadistica: prestacion._id
+                    };
+
+                    if (informeEgreso?.fechaEgreso) {
+                        datosResumen.fechaEgreso = informeEgreso.fechaEgreso;
+                        datosResumen.tipo_egreso = informeEgreso.tipoEgreso?.id
+                            || informeEgreso.tipoEgreso?.nombre;
+                    }
+
+                    if (dryRun) {
+                        const resumenDraft = new InternacionResumen({
+                            _id: prestacion._id,
+                            ...datosResumen
+                        });
+                        const validationError = resumenDraft.validateSync();
+                        if (validationError) {
+                            throw validationError;
+                        }
+                    } else {
+                        await InternacionResumen.updateOne(
+                            { _id: prestacion._id },
+                            { $set: datosResumen },
+                            { upsert: true, runValidators: true, setDefaultsOnInsert: true }
+                        );
+                    }
+
+                    resumenesCreados++;
+                }
 
                 const pacNombre = [
                     prestacion.paciente?.apellido,
@@ -503,7 +707,8 @@ async function run(done) {
                 ].filter(Boolean).join(', ');
 
                 const fechaIngresoLabel = informeIngreso.fechaIngreso.toISOString().slice(0, 10);
-                console.log(`[OK]   ${prestacion._id} | ${pacNombre || 'Sin nombre'} | fechaIngreso: ${fechaIngresoLabel}`);
+                const logPrefix = dryRun ? '[DRY-RUN]' : '[OK]   ';
+                console.log(`${logPrefix} ${prestacion._id} | ${pacNombre || 'Sin nombre'} | fechaIngreso: ${fechaIngresoLabel}`);
                 processedIds.push(prestacion._id.toString());
                 successCount++;
 
@@ -522,6 +727,10 @@ async function run(done) {
         console.log(`Total procesados  : ${totalCount}`);
         console.log(`✓ Exitosos        : ${successCount}`);
         console.log(`✗ Con error       : ${errorCount}`);
+        console.log(`Resúmenes ${dryRun ? 'a crear' : 'creados'} : ${resumenesCreados}`);
+        console.log(`Resúmenes omitidos: ${resumenesOmitidos}`);
+        console.log(`Organizaciones v2 omitidas: ${idsOrganizacionesV2.length}`);
+        console.log(`Prestaciones v2 omitidas   : ${totalOmitidasV2}`);
 
         if (processedIds.length) {
             console.log(`\nIDs migrados (${processedIds.length}):`);

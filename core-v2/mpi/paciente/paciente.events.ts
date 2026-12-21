@@ -166,6 +166,36 @@ function addressChanged(addOld, newAdd) {
     return changeDir || changeLoc || changeProv;
 }
 
+async function getUltimaInternacionActiva(paciente, capa: string) {
+    const idOrganizacion = Types.ObjectId(paciente.updatedBy.organizacion.id);
+    const ultimoEstado: any = await CamaEstados.findOne({
+        ambito: 'internacion',
+        capa,
+        idOrganizacion,
+        'estados.paciente.id': paciente._id
+    }).sort({ start: -1 }).lean();
+
+    if (!ultimoEstado) {
+        return null;
+    }
+
+    const estadoPaciente = [...(ultimoEstado.estados || [])].reverse().find(
+        e => String(e.paciente?.id) === String(paciente._id)
+    );
+    const idInternacion = estadoPaciente?.idInternacion;
+
+    if (!idInternacion) {
+        return null;
+    }
+
+    const egreso = await CamaEstados.findOne(
+        { 'estados.extras.idInternacion': idInternacion },
+        { _id: 1 }
+    ).lean();
+
+    return egreso ? null : idInternacion;
+}
+
 // Verifica si el paciente se encuentra internado y de ser asi actualiza sus datos basicos
 async function checkAndUpdateInternacion(paciente) {
     try {
@@ -173,113 +203,57 @@ async function checkAndUpdateInternacion(paciente) {
             return;
         }
 
-        let ultimoEstadoCapaMedica: any = await CamaEstados.findOne({
-            ambito: 'internacion',
-            capa: 'medica', // habitualmente se registra primero ingreso/egreso en capa medica
-            idOrganizacion: Types.ObjectId(paciente.updatedBy.organizacion.id),
-            'estados.paciente.id': paciente._id
-        }).sort({ start: -1 });
+        const capas = ['medica', 'enfermeria', 'estadistica'];
+        const idsInternacion = new Set<string>();
 
-        if (!ultimoEstadoCapaMedica) {
-            // nunca internado
+        for (const capa of capas) {
+            const idInternacion = await getUltimaInternacionActiva(paciente, capa);
+            if (idInternacion) {
+                idsInternacion.add(String(idInternacion));
+            }
+        }
+
+        if (!idsInternacion.size) {
             return;
         }
-        // ultima ocupación de cama del paciente (capa medica)
-        ultimoEstadoCapaMedica = ultimoEstadoCapaMedica.toObject();
 
-        const idInternacionMedica = ultimoEstadoCapaMedica.estados.find(e => {
-            const id = e.paciente?.id ? (e.paciente?.id).toString() : '';
-            return id === paciente.id;
-        }).idInternacion;
+        const pac = {
+            id: paciente._id,
+            documento: paciente.documento,
+            numeroIdentificacion: paciente.numeroIdentificacion,
+            nombre: paciente.nombre,
+            alias: paciente.alias,
+            apellido: paciente.apellido,
+            sexo: paciente.sexo,
+            genero: paciente.genero,
+            fechaNacimiento: paciente.fechaNacimiento
+        };
 
-        const ultimoEgresoCapaMedica = await CamaEstados.findOne({
-            'estados.extras.idInternacion': idInternacionMedica
-        });
+        const idOrganizacion = Types.ObjectId(paciente.updatedBy.organizacion.id);
 
-        if (!ultimoEgresoCapaMedica) {
-            // como el paciente no esta egresado, obtenemos capa estadistica para tambien actualizar sus datos..
-            let ultimoEstadoEstadistica: any = await CamaEstados.findOne({
-                ambito: 'internacion',
-                capa: 'estadistica',
-                idOrganizacion: Types.ObjectId(paciente.updatedBy.organizacion.id),
-                start: { $gte: ultimoEstadoCapaMedica.start },
-                'estados.paciente.id': paciente._id
-            }).sort({ start: -1 });
+        for (const idInternacionStr of idsInternacion) {
+            const idInternacion = Types.ObjectId(idInternacionStr);
 
-            // ultima ocupación de cama del paciente (capa estadistica)
-            ultimoEstadoEstadistica = ultimoEstadoEstadistica?.toObject();
-
-            const idInternacionEstadistica = ultimoEstadoEstadistica?.estados.find(e => {
-                const id = e.paciente?.id ? (e.paciente?.id).toString() : '';
-                return id === paciente.id;
-            }).idInternacion;
-
-            const pac = {
-                id: paciente._id,
-                documento: paciente.documento,
-                numeroIdentificacion: paciente.numeroIdentificacion,
-                nombre: paciente.nombre,
-                alias: paciente.alias,
-                apellido: paciente.apellido,
-                sexo: paciente.sexo,
-                genero: paciente.genero,
-                fechaNacimiento: paciente.fechaNacimiento
-            };
-
-            // actualizamos datos en capa medica
-            await CamaEstados.update(
+            await CamaEstados.updateMany(
                 {
-                    idOrganizacion: ultimoEstadoCapaMedica.idOrganizacion,
+                    idOrganizacion,
                     ambito: 'internacion',
-                    capa: 'medica',
-                    'estados.idInternacion': idInternacionMedica
+                    capa: { $in: capas },
+                    'estados.idInternacion': idInternacion
                 },
                 {
                     $set: { 'estados.$[elemento].paciente': pac }
                 },
                 {
-                    arrayFilters: [{ 'elemento.paciente.id': paciente.id }],
-                    multi: true
+                    arrayFilters: [{ 'elemento.idInternacion': idInternacion }]
                 }
             );
-            // actualizamos resumen de la internacion
-            const resumenUpdated = await InternacionResumen.findByIdAndUpdate(idInternacionMedica, { paciente: pac });
-            let idPrestacion; // id de la prestacion donde se encuentra el informe
 
-            // si es necesario, actualizamos datos en capa estadistica
-            if (idInternacionEstadistica) {
-                if (idInternacionEstadistica !== idInternacionMedica) {
-                    /* si fuera mismo idInternacion significaria que el efector usa capas
-                        fusionadas y solo habria que actualizar capa medica (No es el caso) */
-                    await CamaEstados.update(
-                        {
-                            idOrganizacion: ultimoEstadoCapaMedica.idOrganizacion,
-                            ambito: 'internacion',
-                            capa: 'estadistica',
-                            'estados.idInternacion': idInternacionEstadistica
-                        },
-                        {
-                            $set: { 'estados.$[elemento].paciente': pac }
-                        },
-                        {
-                            arrayFilters: [{ 'elemento.paciente.id': paciente.id }],
-                            multi: true
-                        }
-                    );
-                    idPrestacion = idInternacionEstadistica;
-                } else {
-                    idPrestacion = (resumenUpdated as any).idPrestacion;
-                }
-            }
-            if (idPrestacion) {
-            // actualizamos el informe estadístico y la prestación donde se encuentra el informe
-            // (el listado de internación de capa estadística usa InformeEstadistica;
-            //  las capas medica/enfermeria/estadistica-v2 siguen usando Prestacion)
-                await Promise.all([
-                    InformeEstadistica.findByIdAndUpdate(idInternacionEstadistica, { paciente: pac }),
-                    Prestacion.findByIdAndUpdate(idInternacionEstadistica, { paciente: pac })
-                ]);
-            }
+            await Promise.all([
+                InternacionResumen.findByIdAndUpdate(idInternacion, { paciente: pac }),
+                InformeEstadistica.findByIdAndUpdate(idInternacion, { paciente: pac }),
+                Prestacion.findByIdAndUpdate(idInternacion, { paciente: pac })
+            ]);
         }
     } catch (error) {
         updatePacientesInternados.error('checkAndUpdateInternacion', paciente, error, userScheduler);

@@ -140,6 +140,11 @@ export async function snapshotEstados({ fecha, organizacion, ambito, capa }, fil
                 as: 'cama'
             }
         },
+        // {
+        //     $match: {
+        //         $expr: { $gt: [{ $size: '$cama' }, 0] }
+        //     }
+        // },  excluye estados huefanos que generaban items sin sectores/nombre
         {
             $replaceRoot: {
                 newRoot: {

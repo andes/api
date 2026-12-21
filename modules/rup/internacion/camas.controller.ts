@@ -464,8 +464,7 @@ export async function checkSectorDelete(idOrganizacion: string, idSector: string
 
 // Fuente unica de cambiosCamas: capa 'estadistica' + InformeEstadistica.
 // En organizaciones con usaEstadisticaV2 los eventos llegan en capa 'medica'
-// y su idInternacion corresponde a InternacionResumen, no a InformeEstadistica,
-// por lo que no se duplican aqui (esos movimientos los cubre el historial del PDF).
+// y se ignoran aqui; esos movimientos se cubren con el historial de CamaEstados.
 EventCore.on('mapa-camas:paciente:ingreso', async (estado) => {
     if (estado?.idInternacion && estado.capa === 'estadistica') {
         const informe: any = await InformeEstadistica.findById(estado.idInternacion);

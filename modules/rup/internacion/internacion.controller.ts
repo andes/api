@@ -14,50 +14,74 @@ import { InformeEstadistica } from './informe-estadistica.schema';
 
 
 export async function obtenerPrestaciones(organizacion, filtros) {
-    const orgId = mongoose.Types.ObjectId(organizacion as any);
-
-    const query: any = {
-        'organizacion._id': orgId
-    };
+    const matchIngreso: any = {};
 
     if (filtros.fechaIngresoDesde || filtros.fechaIngresoHasta) {
-        query['informeIngreso.fechaIngreso'] = {};
-
+        const fechaIngresoFilter: any = {};
         if (filtros.fechaIngresoDesde) {
-            query['informeIngreso.fechaIngreso']['$gte'] = moment(filtros.fechaIngresoDesde).startOf('day').toDate();
+            fechaIngresoFilter['$gte'] = moment(filtros.fechaIngresoDesde).startOf('day').toDate();
         }
-
         if (filtros.fechaIngresoHasta) {
-            query['informeIngreso.fechaIngreso']['$lte'] = moment(filtros.fechaIngresoHasta).endOf('day').toDate();
+            fechaIngresoFilter['$lte'] = moment(filtros.fechaIngresoHasta).endOf('day').toDate();
         }
+        matchIngreso['ejecucion.registros'] = {
+            $elemMatch: {
+                'valor.informeIngreso.fechaIngreso': fechaIngresoFilter
+            }
+        };
     }
+
+    const matchEgreso: any = {};
 
     if (filtros.fechaEgresoDesde || filtros.fechaEgresoHasta) {
-        query['informeEgreso.fechaEgreso'] = {};
-
+        const fechaEgresoFilter: any = {};
         if (filtros.fechaEgresoDesde) {
-            query['informeEgreso.fechaEgreso']['$gte'] = moment(filtros.fechaEgresoDesde).startOf('day').toDate();
+            fechaEgresoFilter['$gte'] = moment(filtros.fechaEgresoDesde).startOf('day').toDate();
         }
-
         if (filtros.fechaEgresoHasta) {
-            query['informeEgreso.fechaEgreso']['$lte'] = moment(filtros.fechaEgresoHasta).endOf('day').toDate();
+            fechaEgresoFilter['$lte'] = moment(filtros.fechaEgresoHasta).endOf('day').toDate();
         }
+        // El rango completo debe cumplirse en un mismo registro de egreso.
+        matchEgreso['ejecucion.registros'] = {
+            $elemMatch: {
+                'valor.InformeEgreso.fechaEgreso': fechaEgresoFilter
+            }
+        };
     }
 
+    const $match: any = {};
+
     if (filtros.idProfesional) {
-        query['informeIngreso.profesional.id'] = filtros.idProfesional;
+        $match['solicitud.profesional.id'] = filtros.idProfesional;
     }
 
     if (filtros.idPaciente) {
-        const pac = await PacienteCtr.findById(filtros.idPaciente).lean();
-        const ids = pac?.vinculos?.length ? pac.vinculos : [filtros.idPaciente];
-        query['paciente.id'] = { $in: ids };
+        const paciente = await PacienteCtr.findById(filtros.idPaciente).lean();
+        const ids = paciente?.vinculos?.length ? paciente.vinculos : [filtros.idPaciente];
+        $match['paciente.id'] = { $in: ids };
     }
 
-    return InformeEstadistica
-        .find(query)
-        .sort({ 'informeIngreso.fechaIngreso': -1 })
-        .lean();
+    // Los filtros de ingreso y egreso pueden estar en registros distintos del array.
+    const condiciones = [];
+
+    if (Object.keys(matchIngreso).length) {
+        condiciones.push(matchIngreso);
+    }
+
+    if (Object.keys(matchEgreso).length) {
+        condiciones.push(matchEgreso);
+    }
+
+    const consultaCompleta = {
+        'solicitud.organizacion.id': mongoose.Types.ObjectId(organizacion as any),
+        'solicitud.ambitoOrigen': 'internacion',
+        'solicitud.tipoPrestacion.conceptId': '32485007',
+        'estadoActual.tipo': { $in: ['ejecucion', 'validada'] },
+        ...$match,
+        ...(condiciones.length ? { $and: condiciones } : {})
+    };
+
+    return Prestacion.find(consultaCompleta);
 }
 
 export async function obtenerInformeEstadistica(organizacion, filtros) {
