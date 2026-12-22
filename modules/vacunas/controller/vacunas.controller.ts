@@ -82,7 +82,7 @@ export async function exportCovid19(horas, pacienteId?, desde?, hasta?) {
         if (!prestacionRegistrada) {
             const prestacionAux: any = new Prestacion(unaPrestacion);
             const registros = prestacionAux.getRegistros(true);
-            const registroVacuna = registros.find(registro => registro.concepto.conceptId === '840534001'); // Me quedo con el registro de la vacuna
+            const registroVacuna = registros.find(registro => registro.valor?.vacuna);
             let paciente: any = await Paciente.findById(unaPrestacion.paciente.id);
             if (!paciente.activo && paciente.idPacientePrincipal) {
                 paciente = await Paciente.findById(paciente.idPacientePrincipal);
