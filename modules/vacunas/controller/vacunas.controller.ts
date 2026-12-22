@@ -46,10 +46,7 @@ export async function exportCovid19(horas, pacienteId?, desde?, hasta?) {
     const end = hasta ? moment(hasta).toDate() : moment().toDate();
     const match = {
         'estadoActual.tipo': 'validada',
-        $or: [
-            { 'ejecucion.registros.valor.vacuna': { $exists: true } },
-            { 'ejecucion.registros.registros.valor.vacuna': { $exists: true } }
-        ]
+        'ejecucion.registros.concepto.conceptId': { $in: ['1821000246103', '840534001'] }
     };
 
     // Es necesario mantener este if por si la solicitud viene de monitoreo, en ese caso no usa filtro de fechas
