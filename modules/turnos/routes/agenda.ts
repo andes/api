@@ -229,7 +229,9 @@ router.get('/agenda/:id?', async (req, res, next) => {
         }
 
         // Trae las Agendas NO nominalizadas
-        if (req.query.nominalizada as any && req.query.nominalizada as any === false) {
+        // Solo el valor false solicita excluir agendas nominalizadas.
+        const nominalizada = req.query.nominalizada as any;
+        if (nominalizada === 'false' || nominalizada === false) {
             query.where('nominalizada').equals(false);
         }
 
