@@ -92,21 +92,29 @@ export function guardarRecordatorioTurno(turnos: any[], callback) {
 }
 
 
-export function enviarTurnoRecordatorio() {
-    recordatorio.find({ estadoEnvio: false }, (err, elems) => {
+export function enviarTurnoRecordatorio(): Promise<void> {
+    return new Promise((resolve, reject) => {
+        recordatorio.find({ estadoEnvio: false }, (err, elems) => {
+            if (err) {
+                reject(err);
+                return;
+            }
 
-        elems.forEach((turno: any, index) => {
+            const envios = (elems || []).map((turno: any) => {
+                const smsOptions: ISms = {
+                    phone: turno.paciente.telefono,
+                    message: 'Sr ' + turno.paciente.apellido + ' le recordamos que tiene un turno para el día: ' + moment(turno.fechaTurno).format('DD/MM/YYYY')
+                };
 
-            const smsOptions: ISms = {
-                phone: turno.paciente.telefono,
-                message: 'Sr ' + turno.paciente.apellido + ' le recordamos que tiene un turno para el día: ' + moment(turno.fechaTurno).format('DD/MM/YYYY')
-            };
+                return sendSms(smsOptions).then(() => {
+                    turno.estadoEnvio = true;
+                    return turno.save();
+                }).then(() => {
+                    log('El SMS se envío correctamente');
+                });
+            });
 
-            sendSms(smsOptions);
-            turno.estadoEnvio = true;
-            turno.save();
-            log('El SMS se envío correctamente');
-
+            Promise.all(envios).then(() => resolve()).catch(reject);
         });
     });
 }

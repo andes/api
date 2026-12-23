@@ -1,7 +1,7 @@
 import { actualizarPerfiles } from '../utils/scriptsMongo/actualizarPerfiles';
 
 function run(done) {
-    actualizarPerfiles(done);
+    return actualizarPerfiles(done);
 }
 
 export = run;

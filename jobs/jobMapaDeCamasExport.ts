@@ -1,7 +1,7 @@
 import { exportInternacion } from './mapaDeCamasExport';
 
 function run(done) {
-    exportInternacion(done);
+    return exportInternacion(done);
 }
 
 export = run;

@@ -1,7 +1,10 @@
 import * as base64_stream from 'base64-stream';
 import * as mongoose from 'mongoose';
 import * as stream from 'stream';
-import { GridFSBucket, ObjectId } from 'mongodb';
+
+const GridFSBucketCtor = mongoose.mongo.GridFSBucket;
+type GridFSBucket = InstanceType<typeof GridFSBucketCtor>;
+type ObjectId = mongoose.Types.ObjectId;
 
 const base64RegExp = /data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+).*,(.*)/;
 
@@ -17,7 +20,7 @@ export interface GridFSFileInfo {
 }
 
 export function makeFs(name: string) {
-    return new GridFSBucket(mongoose.connection.db, {
+    return new GridFSBucketCtor(mongoose.connection.db, {
         bucketName: name
     });
 }

@@ -48,7 +48,14 @@ export class Connections {
         // Opciones comunes para todas las conexiones MongoDB
         const mongoOptions = {
             useNewUrlParser: true,
+            useUnifiedTopology: true,
             autoIndex: false
+        };
+        const removeLegacyTopologyOptions = (options: any = {}) => {
+            const normalized = { ...options };
+            delete normalized.reconnectTries;
+            delete normalized.reconnectInterval;
+            return normalized;
         };
 
         // Conecta y configura conexiones
@@ -57,7 +64,7 @@ export class Connections {
         mongoose.connect(
             configPrivate.hosts.mongoDB_main.host,
             {
-                ...configPrivate.hosts.mongoDB_main.options,
+                ...removeLegacyTopologyOptions(configPrivate.hosts.mongoDB_main.options),
                 ...mongoOptions
             }
         );
@@ -67,7 +74,7 @@ export class Connections {
         this.puco = mongoose.createConnection(
             configPrivate.hosts.mongoDB_puco.host,
             {
-                ...configPrivate.hosts.mongoDB_puco.options,
+                ...removeLegacyTopologyOptions(configPrivate.hosts.mongoDB_puco.options),
                 ...mongoOptions
             }
         );
@@ -76,7 +83,7 @@ export class Connections {
         loggerConnections.initialize(
             configPrivate.logDatabase.log.host,
             {
-                ...configPrivate.logDatabase.log.options,
+                ...removeLegacyTopologyOptions(configPrivate.logDatabase.log.options),
                 ...mongoOptions
             }
         );
@@ -84,7 +91,7 @@ export class Connections {
         this.logs = mongoose.createConnection(
             configPrivate.logDatabase.log.host,
             {
-                ...configPrivate.logDatabase.log.options,
+                ...removeLegacyTopologyOptions(configPrivate.logDatabase.log.options),
                 ...mongoOptions
             }
         );

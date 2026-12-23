@@ -15,6 +15,9 @@
         "skipLibCheck": true,
         "baseUrl": ".",
         "paths": {
+            "mongodb": [
+                "node_modules/@types/mongodb"
+            ],
             "@andes/fhir": [
                 "./types/andes-fhir.d.ts"
             ],
