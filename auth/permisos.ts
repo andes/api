@@ -420,6 +420,29 @@ export default [
                     { key: 'edit', title: 'Editar farmacias', type: 'boolean' },
                     { key: 'delete', title: 'Borrar farmacias', type: 'boolean' },
                 ]
+            },
+            {
+                key: 'servicios-intermedio',
+                title: 'Servicios Intermedio',
+                child: [
+                    { key: 'create', title: 'Crear nuevo servicio intermedio', type: 'boolean' },
+                    { key: 'edit', title: 'Editar servicios intermedio', type: 'boolean' },
+                    { key: 'delete', title: 'Borrar servicios intermedio', type: 'boolean' },
+                ]
+            },
+            {
+                key: 'mapa-agenda-colores',
+                title: 'Colores mapa de agendas (global)',
+                comment: 'Reglas de color globales SNOMED para el mapa de agendas',
+                child: [
+                    {
+                        key: 'global',
+                        title: 'Alcance global',
+                        child: [
+                            { key: 'write', title: 'Crear y editar colores globales', type: 'boolean' }
+                        ]
+                    }
+                ]
             }
         ]
     },
