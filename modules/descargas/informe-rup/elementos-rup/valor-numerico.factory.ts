@@ -11,7 +11,7 @@ export function ValorNumericoFactory(unidad) {
                     {{ registro.concepto.term }}
                     {{#if registro.esDiagnosticoPrincipal}}<small>(PROCEDIMIENTO / DIAGNÓSTICO PRINCIPAL)</small>{{/if}}:
                     <small>
-                        {{{ registro.valor }}}{{unidad}}
+                        {{{ registro.valor }}} {{unidad}}
                     </small>
                 </p>
             </div>

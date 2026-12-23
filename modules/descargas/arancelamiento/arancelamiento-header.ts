@@ -27,6 +27,7 @@ export class ArancelamientosHeader extends HTMLComponent {
         const provincia = configPrivate.provincia || 'neuquen';
 
         this.data = {
+            organizacion: _data.organizacion, // nombre que se muestra cuando el efector no tiene logo
             logos: {
                 adicional: loadImage(`templates/rup/informes/img/logo-adicional-${provincia}.png`),
                 andes: loadImage('templates/rup/informes/img/logo-andes-h.png'),

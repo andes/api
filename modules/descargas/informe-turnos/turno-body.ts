@@ -5,14 +5,13 @@ export class TurnosInformeBody extends HTMLComponent {
     template = `
     <main>
         <section class="contenedor-data-origen">
-                    <span class="contenedor-principal-data">
+                    <div class="contenedor-principal-data">
                         <div class="contenedor-secundario">
                             <h2 align="center">
                                 Turnos para Matriculación - Fecha: {{ fecha }}
                             </h2>
-                            
                         </div>
-                    </span>
+                    </div>
                 </section>
         <section class="contenedor-informe">
             <table class="table table-bordered" align="center">

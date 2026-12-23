@@ -5,7 +5,7 @@ const moment = require('moment');
 export async function sendMailComprobanteDerivacion(derivacion, to) {
     const body = { derivacionId: derivacion._id };
     const comprobante = new Derivacion({ body });
-    const opciones = { margin: { top: '3cm' } };
+    const opciones = { margin: { top: '3cm', bottom: '1.5cm' } }; // mismos márgenes que /reporteDerivacion
     const pdfBuffer: Buffer = await comprobante.informe(opciones);
     const fechaFinalizacion = moment(derivacion.historial.createdAt).format('DD/MM/YYYY');
 

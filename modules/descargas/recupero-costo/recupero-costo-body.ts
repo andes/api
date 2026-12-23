@@ -7,9 +7,7 @@ export class RecuperoCostoBody extends HTMLComponent {
     template = `
     <main>
         <section class="mx">
-            <div class="text-center">
-                <b>Anexo 2</b>
-            </div>
+            <div class="text-center titulo">Anexo 2</div>
             <div class="mx text-right">
             {{ fechaActual }}
             </div>
@@ -17,7 +15,7 @@ export class RecuperoCostoBody extends HTMLComponent {
             <table class="egt mx mt-35">
                 <tbody>
                     <tr class="">
-                        <td colspan="9" class="text-center">
+                        <td colspan="9" class="text-center titulo-seccion">
                             <label>COMPROBANTE DE ATENCIÓN DE BENEFICIARIOS DE AGENTES DEL SEGURO SALUD</label>
                         </td>
                     </tr>
@@ -36,17 +34,17 @@ export class RecuperoCostoBody extends HTMLComponent {
             <table class="egt mx">
                 <tbody>
                     <tr class="">
-                        <td colspan="9" class="text-center">
+                        <td colspan="9" class="text-center titulo-seccion">
                             <label>DATOS DEL BENEFICIARIO</label>
                         </td>
                     </tr>
                     <tr class="">
                         <td colspan="6">
-                            <label >Apellido y Nombre:</label>
+                            <label>Apellido y Nombre:</label>
                             {{ nombre }}
                         </td>
                         <td colspan="3">
-                            <label >DNI N°:</label>
+                            <label>DNI N°:</label>
                             {{ dni }}
                         </td>
                     </tr>
@@ -65,13 +63,13 @@ export class RecuperoCostoBody extends HTMLComponent {
                         </td>
                     </tr>
                     <tr class="h50">
-                        <td><label for="">Titular</label><br><input type="checkbox" name="" id=""></td>
-                        <td><label for="">Familiar</label><br><input type="checkbox" name="" id=""></td>
-                        <td><label for="">Adherente</label><br><input type="checkbox" name="" id=""></td>
-                        <td width="10%"><label for="">Otro</label><br><input type="checkbox" name="" id=""></td>
-                        <td><label for="">Cónyuge</label><br><input type="checkbox" name="" id=""></td>
-                        <td><label for="">Hijo</label><br><input type="checkbox" name="" id=""></td>
-                        <td><label for="">Otro</label><br><input type="checkbox" name="" id=""></td>
+                        <td><label>Titular</label><br><input type="checkbox"></td>
+                        <td><label>Familiar</label><br><input type="checkbox"></td>
+                        <td><label>Adherente</label><br><input type="checkbox"></td>
+                        <td width="10%"><label>Otro</label><br><input type="checkbox"></td>
+                        <td><label>Cónyuge</label><br><input type="checkbox"></td>
+                        <td><label>Hijo</label><br><input type="checkbox"></td>
+                        <td><label>Otro</label><br><input type="checkbox"></td>
                         <td >
                             {{ sexo }}
                         </td>
@@ -80,15 +78,15 @@ export class RecuperoCostoBody extends HTMLComponent {
                         </td>
                     </tr>
                     <tr class="">
-                        <td colspan="5"><label >Tipo de Atención:</label></td>
+                        <td colspan="5"><label>Tipo de Atención:</label></td>
                         <td colspan="4">
-                        <label >Fecha de Prestación:</label>
+                        <label>Fecha de Prestación:</label>
                             {{ horaInicio }}
                         </td>
                     </tr>
                     <tr class="">
-                        <td rowspan="2"><label>Consulta</label> <input type="checkbox" name="" id=""></td>
-                        <td colspan="8"><label >Especialidad: </label>
+                        <td rowspan="2"><label>Consulta</label> <input type="checkbox"></td>
+                        <td colspan="8"><label>Especialidad: </label>
                             {{ tipoPrestacion }}
                         </td>
                     </tr>
@@ -96,12 +94,12 @@ export class RecuperoCostoBody extends HTMLComponent {
                         <td colspan="8"><label class="casilla-dato">Diagnóstico: </label></td>
                     </tr>
                     <tr class="">
-                        <td><label for="">Práctica</label> <input type="checkbox" name="" id=""></td>
+                        <td><label>Práctica</label> <input type="checkbox"></td>
                         <td>Códigos NHPdGD</td>
                         <td colspan="7"></td>
                     </tr>
                     <tr class="">
-                        <td ><label>Internación</label> <input type="checkbox" name="" id=""></td>
+                        <td ><label>Internación</label> <input type="checkbox"></td>
                         <td>Diagnostico de
                             Egreso CIE 10</td>
                         <td colspan="3">
@@ -116,7 +114,7 @@ export class RecuperoCostoBody extends HTMLComponent {
             <table class="egt mx">
                 <tbody>
                     <tr class="">
-                        <td class="text-center" colspan="9">
+                        <td class="text-center nota" colspan="9">
                             <label>
                                 NHPdGD: Nomenclador de Hospitales Públicos de Gestión Descentralizada<br>
                                 CIE10 Clasificación Internacional de Enfermedades

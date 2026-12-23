@@ -1,46 +1,15 @@
 import * as moment from 'moment';
 import { HTMLComponent } from '../model/html-component.class';
 
-export class AgendaBody extends HTMLComponent {
-    template = `
-    <section class="bordered-section">
-        <header>
-            <div class="row">
-                <div class="col">
-                    <label>Agenda: </label> {{dia}} {{fecha}}, {{ horaDesde }} a {{ horaHasta }} hs
-                </div>
-                <div class="col">
-                    <label>Tipo de prestación: </label>
-                    <span>
-                        {{#each tipoPrestaciones}}
-                            {{nombre}}-
-                        {{/each}}
-                    </span>
-                </div>
-                <div class="col">
-                    <label>Equipo de Salud: </label>
-                    {{#if profesionales}}
-                        <span>
-                            {{#each profesionales}}
-                                {{apellido}},{{nombre}}-
-                            {{/each}}
-                        </span>
-                    {{else}}
-                        <span>Equipo de Salud no asignado</span>
-                    {{/if}}
-                </div>
-            </div>
-        </header>
-        <!--Listado de turnos-->
-        <!--Turnos-->
-        {{#each bloques}}
-            <table class="table">
-                <thead>
-                    <tr colspan="14">Bloque de {{inicioBloque}} a {{finBloque}} hs
-                    {{#if descripcion}}
-                        <span>Descripción: {{descripcion}}</span>
-                    {{/if}}
-                    </tr>
+// Mismas columnas en las tablas de bloques y de sobreturnos: con table-layout fijo los anchos salen de acá
+const COLUMNAS = `
+                <colgroup>
+                    <col class="col-hora"><col class="col-documento"><col class="col-obra-social"><col class="col-paciente">
+                    <col class="col-estado"><col class="col-nacimiento"><col class="col-sexo"><col class="col-diagnostico">
+                    <col class="col-marca"><col class="col-marca"><col class="col-marca">
+                </colgroup>`;
+
+const ENCABEZADOS = `
                     <tr>
                         <th>Hora</th>
                         <th>DNI | Nro. Carpeta</th>
@@ -53,18 +22,61 @@ export class AgendaBody extends HTMLComponent {
                         <th>Primera Vez</th>
                         <th>Ulterior</th>
                         <th>C2</th>
+                    </tr>`;
+
+export class AgendaBody extends HTMLComponent {
+    template = `
+    <section class="bordered-section">
+        <header class="datos-agenda">
+            <div class="row">
+                <div class="col">
+                    <label>Agenda: </label> {{dia}} {{fecha}}, {{ horaDesde }} a {{ horaHasta }} hs
+                </div>
+                <div class="col">
+                    <label>Tipo de prestación: </label>
+                    <span>
+                        {{#each tipoPrestaciones}}
+                            {{nombre}}{{#unless @last}} - {{/unless}}
+                        {{/each}}
+                    </span>
+                </div>
+                <div class="col">
+                    <label>Equipo de Salud: </label>
+                    {{#if profesionales}}
+                        <span>
+                            {{#each profesionales}}
+                                {{apellido}}, {{nombre}}{{#unless @last}} - {{/unless}}
+                            {{/each}}
+                        </span>
+                    {{else}}
+                        <span>Equipo de Salud no asignado</span>
+                    {{/if}}
+                </div>
+            </div>
+        </header>
+        <!--Listado de turnos-->
+        <!--Turnos-->
+        {{#each bloques}}
+            <table class="table">
+                ${COLUMNAS}
+                <thead>
+                    <tr>
+                        <th colspan="11" class="titulo-bloque">
+                            Bloque de {{inicioBloque}} a {{finBloque}} hs
+                            {{#if descripcion}}
+                                <span class="descripcion">Descripción: {{descripcion}}</span>
+                            {{/if}}
+                        </th>
                     </tr>
+                    ${ENCABEZADOS}
                 </thead>
                 <tbody>
                 {{#each turnos}}
                 <tr>
                     <td>
-                        <small>
-                            <strong>{{inicio}}</strong>
-                        </small>
+                        <strong>{{inicio}}</strong>
                     </td>
                     <td>
-                    <small>
                         {{#if paciente}}
                             {{#if paciente.documento}}
                                 <span>{{paciente.documento}}</span>
@@ -73,13 +85,11 @@ export class AgendaBody extends HTMLComponent {
                             {{/if}}
                                 <span>| {{paciente.carpeta}}</span>
                             {{#if autocitado}}
-                                <small>(autocitado)</small>
+                                <span class="nota">(autocitado)</span>
                             {{/if}}
                         {{/if}}
-                    </small>
                     </td>
                     <td>
-                        <small>
                         {{#if paciente}}
                             {{#if paciente.obraSocial}}
                                 {{#if paciente.obraSocial.financiador}}
@@ -87,33 +97,26 @@ export class AgendaBody extends HTMLComponent {
                                 {{/if}}
                             {{/if}}
                         {{/if}}
-                        </small>
                     </td>
                     <td>
-                        <small>
                         {{#if paciente}}
                             {{#if paciente.id}}
                                 {{#if paciente.alias}}
                                     {{paciente.apellido}}, {{paciente.alias}}
                                 {{else}}
                                     {{paciente.apellido}}, {{paciente.nombre}}
-                                {{/if}}                                   
+                                {{/if}}
                             {{/if}}
                         {{/if}}
-                        </small>
                     </td>
                     <td>
-                        <small><strong>{{estadoTurno}}</strong></small>
+                        <strong>{{estadoTurno}}</strong>
                     </td>
                     <td>
-                        <small>
                         {{paciente.nacimiento}}
-                        </small>
                     </td>
                     <td>
-                        <small>
                         {{paciente.sexo}}
-                        </small>
                     </td>
                     <td class="diagnostico"></td>
                     <td></td>
@@ -128,46 +131,30 @@ export class AgendaBody extends HTMLComponent {
         <!--Turnos-->
         {{#if cantSobreturnos}}
             <table class="table">
+                ${COLUMNAS}
                 <thead>
-                    <tr colspan="14">
-                        <span>Sobreturnos</span>
-                    </tr>
                     <tr>
-                        <th>Hora</th>
-                        <th>DNI | Nro. Carpeta</th>
-                        <th>Obra Social</th>
-                        <th>Apellidos y Nombres</th>
-                        <th>Estado</th>
-                        <th>Fecha Nac</th>
-                        <th>Sexo</th>
-                        <th>Diagnóstico</th>
-                        <th>Primera Vez</th>
-                        <th>Ulterior</th>
-                        <th>C2</th>
+                        <th colspan="11" class="titulo-bloque">Sobreturnos</th>
                     </tr>
+                    ${ENCABEZADOS}
                 </thead>
                 <tbody>
                 {{#each sobreturnos}}
                     <tr>
                         <td>
-                            <small>
                             <strong>{{inicioSobreturno}}</strong>
-                            </small>
                         </td>
                         <td>
-                            <small>
                             {{#if paciente}}
                                 {{#if paciente.documento}}
-                                    <small>{{paciente.documento}}</small>
+                                    <span>{{paciente.documento}}</span>
                                 {{else}}
-                                    <small>Sin documento(temporal)</small>
+                                    <span>Sin documento(temporal)</span>
                                 {{/if}}
                                 <span>| {{paciente.carpeta}}</span>
                             {{/if}}
-                            </small>
                         </td>
                         <td>
-                            <small>
                             {{#if paciente}}
                                 {{#if paciente.obraSocial}}
                                     {{#if paciente.obraSocial.financiador}}
@@ -175,29 +162,22 @@ export class AgendaBody extends HTMLComponent {
                                     {{/if}}
                                 {{/if}}
                             {{/if}}
-                            </small>
                         </td>
                         <td>
-                            <small>
                             {{#if paciente}}
                                 {{#if paciente.id}}
                                     {{paciente.apellido}}, {{paciente.nombre}}
                                 {{/if}}
                             {{/if}}
-                            </small>
                         </td>
                         <td>
-                            <small><strong>{{estadoTurno}}</strong></small>
+                            <strong>{{estadoTurno}}</strong>
                         </td>
                         <td>
-                            <small>
-                                {{paciente.nacimiento}}
-                            </small>
+                            {{paciente.nacimiento}}
                         </td>
                         <td>
-                            <small>
                             {{paciente.sexo}}
-                            </small>
                         </td>
                         <td class="diagnostico"></td>
                         <td></td>

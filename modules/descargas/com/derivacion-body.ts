@@ -10,7 +10,7 @@ export class DerivacionBody extends HTMLComponent {
         <section class="bordered-section">
             <div class="row">
                 <div class="col">
-                    <span><b>DATOS DE PACIENTE</b></span>
+                    <span class="titulo-seccion">DATOS DE PACIENTE</span>
                 </div>
             </div>
             <br>
@@ -48,7 +48,7 @@ export class DerivacionBody extends HTMLComponent {
             <br><br>
             <div class="row">
                 <div class="col">
-                    <span><b>DATOS DE DERIVACIÓN</b></span>
+                    <span class="titulo-seccion">DATOS DE DERIVACIÓN</span>
                 </div>
             </div>
             <br>
@@ -121,7 +121,10 @@ export class DerivacionBody extends HTMLComponent {
                     <div class="col">
                         <span>TIPO TRASLADO:
                             {{ tipoTraslado.nombre }}</span>
-                        <br>
+                    </div>
+                </div>
+                <div class="row" >
+                    <div class="col">
                         <span>FECHA y HORA DE TRASLADO:
                             {{ fechaTraslado }}</span>
                     </div>
@@ -152,7 +155,7 @@ export class DerivacionBody extends HTMLComponent {
             <br><br>
             <div class="row">
                 <div class="col">
-                    <span><b>DATOS DE SOLICITUD</b></span>
+                    <span class="titulo-seccion">DATOS DE SOLICITUD</span>
                 </div>
             </div>
             <br>
@@ -186,7 +189,7 @@ export class DerivacionBody extends HTMLComponent {
             <br><br>
             <div class="row">
                 <div class="col">
-                    <span><b>REQUIRIÓ DISPOSITIVO DE OXIGENO</b></span>
+                    <span class="titulo-seccion">REQUIRIÓ DISPOSITIVO DE OXIGENO</span>
                 </div>
             </div>
             <div class="row" >
@@ -205,12 +208,12 @@ export class DerivacionBody extends HTMLComponent {
             <br><br>
             <div class="row">
                 <div class="col">
-                    <span><b>HISTORIAL DE DERIVACIÓN</b></span>
+                    <span class="titulo-seccion">HISTORIAL DE DERIVACIÓN</span>
                 </div>
             </div>
             <br>
             {{#each historial}}
-            <div class="row" style="margin-bottom: 8px;">
+            <div class="row item-historial">
                 <div class="col">
                    <b> <span> • </span>
                     <span>FECHA: {{ fechaCreacion }} hs</span> </b><br>
@@ -254,7 +257,7 @@ export class DerivacionBody extends HTMLComponent {
     }
 
     public async process() {
-        const derivacion: any = await Derivaciones.findById(this._data.derivacionId);
+        const derivacion: any = await this.buscarDerivacion();
 
         let finalizada = false;
         let elementoHistorial: any;
@@ -269,7 +272,7 @@ export class DerivacionBody extends HTMLComponent {
         const firmaHTML = await this.getFirmaHTML(derivacion);
         const datosSolicitud = derivacion ? await this.getDatosSolicitud(derivacion) : null;
         const fecha = derivacion.historial?.length ? moment(derivacion.historial[0].createdAt).format('DD/MM/YYYY HH:mm') : null;
-        const organizacion = this._data.historial && this._data.organizacionId ? await Organizacion.findById(this._data.organizacionId) : null;
+        const organizacion = this._data.historial && this._data.organizacionId ? await this.buscarOrganizacion() : null;
         const historial = this._data.historial ? await this.getHistorialDerivacion(organizacion, derivacion) : null;
         this.data = {
             nombre: derivacion.paciente.nombre,
@@ -303,14 +306,27 @@ export class DerivacionBody extends HTMLComponent {
         };
     }
 
+    // Consultas a Mongo aisladas para que scripts/pdf-harness pueda reemplazarlas.
+    protected async buscarDerivacion(): Promise<any> {
+        return Derivaciones.findById(this._data.derivacionId);
+    }
+
+    protected async buscarOrganizacion(): Promise<any> {
+        return Organizacion.findById(this._data.organizacionId);
+    }
+
     async getFirmaHTML(derivacion) {
         if (derivacion.estado === 'finalizada') {
-            const firmaHTMLComponent = new DerivacionFirma(derivacion);
+            const firmaHTMLComponent = this.crearFirma(derivacion);
             await firmaHTMLComponent.process();
             return firmaHTMLComponent.render();
         } else {
             return null;
         }
+    }
+
+    protected crearFirma(derivacion) {
+        return new DerivacionFirma(derivacion);
     }
 
     async getHistorialDerivacion(organizacion, derivacion) {

@@ -25,8 +25,9 @@ export class ArancelamientoFooter extends HTMLComponent {
                 </h6>
             </article>
             <hr>
+            <!-- Chromium completa pageNumber y totalPages en el template del footer -->
             <span class="numeracion">
-                {{{ numeracionHTML }}}
+                Página <span class="pageNumber"></span> de <span class="totalPages"></span>
             </span>
         </span>`;
 

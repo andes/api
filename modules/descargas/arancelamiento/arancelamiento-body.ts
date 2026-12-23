@@ -8,7 +8,7 @@ export class ArancelamientoBody extends HTMLComponent {
     <span class="contenedor-principal-data">
         <div class="contenedor-secundario">
             <h6 class="volanta">Datos del paciente</h6>
-            <h4>
+            <h4 class="nombre-paciente">
                 {{ nombrePaciente }}
             </h4>
             <h4>
@@ -115,35 +115,32 @@ export class ArancelamientoBody extends HTMLComponent {
 </section>
 
 
-<section class="contenedor firma" style='margin-top:30px'>
-    <span class="contenedor-principal-data" >
-        <h6 class='volanta paciente' >Firma del paciente</h6>
-    </span>
-    <span class="contenedor-principal-data">
-        <div>
-            {{#if firmaHTML}}
-                {{{ firmaHTML }}}
+<section class="contenedor firma">
+    <div class="firma-columna">
+        <h6 class="volanta firma-paciente">Firma del paciente</h6>
+    </div>
+    <div class="firma-columna">
+        {{#if firmaHTML}}
+            {{{ firmaHTML }}}
+        {{/if}}
+
+        {{#if firma}}
+            {{#if firma.foto}}
+                <img class="firma-imagen" src="{{ firma.foto }}">
             {{/if}}
 
-            {{#if firma}}
-                {{#if firma.foto}}
-                    <img style='width:100px' src="{{ firma.foto }}">
+            <h4>{{ firma.nombre }}</h4>
+            <h6 class="volanta">
+                {{ firma.aclaracion1 }}<br>
+                {{ firma.aclaracion2 }}
+
+                {{#if firma.aclaracion3}}
+                    <br>
+                    {{ firma.aclaracion3 }}
                 {{/if}}
-
-                <h4>{{ firma.nombre }}</h4>
-                <h6 class="volanta">
-                    {{ firma.aclaracion1 }}<br>
-                    {{ firma.aclaracion2 }}
-
-                    {{#if firma.aclaracion3}}
-                        <br>
-                        {{ firma.aclaracion3 }}
-                    {{/if}}
-                </h6>
-            {{/if}}
-        <div>
-    </span>
-
+            </h6>
+        {{/if}}
+    </div>
 </section>
 `;
 

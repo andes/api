@@ -4,6 +4,20 @@ import * as scss from 'sass';
 import { HTMLComponent } from './html-component.class';
 import { htmlToPdfBuffer } from '../../../utils/pdf/puppeteer';
 
+/* Familia con nombre propio: en los templates de header/footer la genérica `sans-serif` no resuelve.
+   Liberation Sans es la que instala la imagen (Dockerfile); Arial/Helvetica cubren el entorno local. */
+export const PDF_FONT_FAMILY = '\'Liberation Sans\', Arial, Helvetica, sans-serif'; // comillas simples: va dentro de style="..."
+
+// Lo mismo que hereda el cuerpo de un documento sin estilos: 16px y la fuente de los informes. El margen lateral
+// es el del cuerpo del informe: cada hoja de estilos lo declara en --pdf-margen-lateral (1cm si no lo hace).
+const TEMPLATE_BASE_STYLE = 'display: block; width: 100%; box-sizing: border-box; padding: 0 var(--pdf-margen-lateral, 1cm);'
+    + ` font-family: ${PDF_FONT_FAMILY}; font-size: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact;`;
+
+/* En los templates, el padding/margen que cada informe le pone a html o body desplaza el contenido pero no lo
+   angosta (Chromium mete el template en un contenedor del ancho de la hoja) y lo que sobra se corta a la derecha.
+   Se anula ahí y el margen lateral lo pone el contenedor. */
+const TEMPLATE_RESET = '<style>html, body { margin: 0 !important; padding: 0 !important; }</style>';
+
 export type InformePdfOptions = {
     format?: 'A4' | 'Letter';
     margin?: {
@@ -23,14 +37,23 @@ export class InformePDF extends HTMLComponent {
     stylesUrl: string[];
 
 
-    wrapTemplate(innerHtml: string, css: string) {
-        /*  Puppeteer requiere que header/footer sean “un solo nodo"
-            por eso se envuelve el html en un div y se incluye el css para que se aplique a header/footer
+    wrapTemplate(innerHtml: string, css: string, tag: 'header' | 'footer') {
+        /*  Puppeteer requiere que header/footer sean “un solo nodo", por eso se envuelve el html y se incluye el css.
+            Chromium dibuja estos templates aparte del cuerpo y no les pasa sus estilos: la familia genérica
+            sans-serif cae en una serif y el tamaño base es casi 0, así que todo texto sin tamaño propio sale
+            invisible. Por eso el contenedor externo fija fuente y tamaño base como los del cuerpo.
+            Adentro van <header id="pageHeader"> / <footer id="pageFooter">, los mismos nodos que armaba html-pdf,
+            para que los estilos de cada informe que apuntan a header/footer sigan aplicando (por eso la base
+            va en el contenedor y no inline en ellos: un estilo inline les ganaría a esas reglas).
         */
+        const id = tag === 'header' ? 'pageHeader' : 'pageFooter';
         return `
-            <div style="width: 100%;">
+            <div style="${TEMPLATE_BASE_STYLE}">
                 ${css ? `<style>${css}</style>` : ''}
-                ${innerHtml || '<span></span>'}
+                ${TEMPLATE_RESET}
+                <${tag} id="${id}">
+                    ${innerHtml || '<span></span>'}
+                </${tag}>
             </div>
         `.trim();
     }
@@ -65,9 +88,10 @@ export class InformePDF extends HTMLComponent {
             }
         };
         const css = this.data?.css || '';
+        this.dumpParaHarness(options);
 
-        const headerTemplate = this.wrapTemplate(this.data?.header, css);
-        const footerTemplate = this.wrapTemplate(this.data?.footer, css);
+        const headerTemplate = this.wrapTemplate(this.data?.header, css, 'header');
+        const footerTemplate = this.wrapTemplate(this.data?.footer, css, 'footer');
         const bodyHtml = this.buildBodyHtml(css, this.data?.body);
 
         return htmlToPdfBuffer(bodyHtml, {
@@ -80,6 +104,22 @@ export class InformePDF extends HTMLComponent {
             preferCSSPageSize: true,
             timeoutMs: 180000
         });
+    }
+
+    /* Solo desarrollo: con PDF_DUMP_DIR, guarda el html/css ya renderizado de cada informe para que
+       scripts/pdf-harness lo vuelva a dibujar sin base de datos. Los datos son reales: no usar en producción. */
+    private dumpParaHarness(options: InformePdfOptions) {
+        const dir = process.env.PDF_DUMP_DIR;
+        if (!dir) {
+            return;
+        }
+        try {
+            fs.mkdirSync(dir, { recursive: true });
+            const archivo = path.join(dir, `${this.constructor.name}-${Date.now()}.json`);
+            fs.writeFileSync(archivo, JSON.stringify({ data: this.data, options }));
+        } catch {
+            // un dump fallido no puede romper la descarga
+        }
     }
 
     public async process() {
